@@ -27,9 +27,9 @@ and adds the Windows 7/8 support back on top, as a **separate patch**, so the
 * Verification (import-table audit + runtime tests): [`docs/VERIFICATION.md`](docs/VERIFICATION.md)
 * Installing it into an existing MSYS2 / Git for Windows, or bootstrapping a
   whole `C:\msys64`: [`docs/INSTALL.md`](docs/INSTALL.md)
-* Prebuilt artefacts (DLL, `.dbg`, import library and the complete patched
-  source tree) are attached to the release
-  [`v3.6.12-win7`](../../releases/tag/v3.6.12-win7).
+* Prebuilt artefacts (DLL, `.dbg`, import library, the three pacman packages
+  and the complete patched source tree) are attached to the release
+  [`v3.6.12-win7`](https://github.com/revesis/msys2-runtime-win7/releases/tag/v3.6.12-win7).
 
 ```
 $ uname -a
