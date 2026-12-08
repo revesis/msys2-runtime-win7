@@ -1,0 +1,4999 @@
+From 54d875aac8ad320c3eedcfb818326739bc6e41bd Mon Sep 17 00:00:00 2001
+From: msys2 <msys2@local>
+Date: Tue, 8 Dec 2026 21:26:28 +0900
+Subject: [PATCH] MSYS2 runtime patches for cygwin 3.6.12 (47 patches from
+ MSYS2-packages)
+
+---
+ .gitattributes                                |   1 +
+ winsup/configure.ac                           |  46 +-
+ winsup/cygserver/cygserver-config             |   4 +-
+ winsup/cygserver/sysv_shm.cc                  |  16 +-
+ winsup/cygserver/transport_pipes.h            |   4 +
+ winsup/cygwin/Makefile.am                     |  41 +-
+ winsup/cygwin/crt0.c                          |   8 +
+ winsup/cygwin/cygwin.din                      |   6 +-
+ winsup/cygwin/cygwin.sc.in                    |   4 +
+ winsup/cygwin/dcrt0.cc                        |  41 +-
+ winsup/cygwin/dlfcn.cc                        |   5 +
+ winsup/cygwin/dll_init.cc                     |   4 +
+ winsup/cygwin/dtable.cc                       |  12 +-
+ winsup/cygwin/environ.cc                      | 118 ++-
+ winsup/cygwin/exceptions.cc                   |  32 +-
+ winsup/cygwin/external.cc                     |   2 +-
+ winsup/cygwin/fhandler/console.cc             |  38 +-
+ winsup/cygwin/fhandler/pipe.cc                |   4 +
+ winsup/cygwin/fhandler/pty.cc                 |  26 +
+ winsup/cygwin/fork.cc                         |   8 +-
+ winsup/cygwin/globals.cc                      |   6 +-
+ winsup/cygwin/hookapi.cc                      |   4 +
+ winsup/cygwin/include/cygwin/cygwin_dll.h     |  10 +-
+ winsup/cygwin/include/cygwin/exit_process.h   | 364 +++++++++
+ winsup/cygwin/include/cygwin/version.h        |   8 +
+ winsup/cygwin/include/sys/cygwin.h            |   6 +
+ winsup/cygwin/include/sys/utsname.h           |   2 +-
+ winsup/cygwin/lib/_cygwin_crt0_common.cc      |   4 +
+ winsup/cygwin/lib/crt0.h                      |   4 +
+ winsup/cygwin/lib/cygwin_attach_dll.c         |   8 +
+ winsup/cygwin/lib/cygwin_crt0.c               |   8 +
+ .../cygwin/local_includes/cygserver_setpwd.h  |   4 +
+ winsup/cygwin/local_includes/environ.h        |   4 +-
+ winsup/cygwin/local_includes/miscfuncs.h      |   2 +
+ winsup/cygwin/local_includes/mount.h          |   3 +-
+ winsup/cygwin/local_includes/pinfo.h          |   7 +-
+ winsup/cygwin/local_includes/winf.h           |   4 +
+ winsup/cygwin/miscfuncs.cc                    |  20 +
+ winsup/cygwin/mm/cygheap.cc                   |  12 +-
+ winsup/cygwin/mm/malloc.cc                    |   4 +
+ winsup/cygwin/mount.cc                        | 188 ++++-
+ winsup/cygwin/msys2_path_conv.cc              | 709 ++++++++++++++++++
+ winsup/cygwin/msys2_path_conv.h               | 147 ++++
+ winsup/cygwin/path.cc                         | 344 ++++++++-
+ winsup/cygwin/scripts/gendef                  |   3 +
+ winsup/cygwin/scripts/mkvers.sh               |  14 +-
+ winsup/cygwin/scripts/speclib                 |   1 +
+ winsup/cygwin/sec/auth.cc                     |   8 +-
+ winsup/cygwin/signal.cc                       |   2 +-
+ winsup/cygwin/sigproc.cc                      |   2 +-
+ winsup/cygwin/spawn.cc                        |  34 +-
+ winsup/cygwin/strfuncs.cc                     |   6 +-
+ winsup/cygwin/syscalls.cc                     |   6 +-
+ winsup/cygwin/syslog.cc                       |   4 +
+ winsup/cygwin/uinfo.cc                        |   2 +-
+ winsup/cygwin/uname.cc                        |  43 +-
+ winsup/cygwin/winver.rc                       |   2 +-
+ winsup/doc/Makefile.am                        |   9 +-
+ winsup/doc/cygwinenv.xml                      |   2 +-
+ winsup/testsuite/Makefile.am                  |  11 +-
+ winsup/testsuite/cygrun.sh                    |   3 +-
+ winsup/testsuite/libltp/lib/search_path.c     |   9 +-
+ winsup/testsuite/winsup.api/console-mode.c    |  66 ++
+ winsup/testsuite/winsup.api/cygload.cc        |  10 +-
+ winsup/testsuite/winsup.api/cygload.h         |   2 +-
+ winsup/utils/kill.cc                          |  19 +-
+ winsup/utils/ldd.cc                           |   2 +-
+ winsup/utils/loadlib.h                        |   6 +-
+ winsup/utils/mingw/Makefile.am                |  15 +
+ winsup/utils/mingw/cygcheck.cc                |  31 +-
+ winsup/utils/mingw/dump_setup.cc              |   2 +-
+ winsup/utils/mingw/getprocaddr.c              | 310 ++++++++
+ winsup/utils/mingw/strace.cc                  |  34 +-
+ winsup/utils/path.cc                          |  12 +-
+ winsup/utils/ssp.c                            |   8 +-
+ 75 files changed, 2749 insertions(+), 221 deletions(-)
+ create mode 100644 winsup/cygwin/include/cygwin/exit_process.h
+ create mode 100644 winsup/cygwin/msys2_path_conv.cc
+ create mode 100644 winsup/cygwin/msys2_path_conv.h
+ create mode 100644 winsup/testsuite/winsup.api/console-mode.c
+ create mode 100644 winsup/utils/mingw/getprocaddr.c
+
+diff --git a/.gitattributes b/.gitattributes
+index 06d51d2..b7e204a 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -18,3 +18,4 @@
+ #     file gets renamed again ...
+ 
+ ChangeLog       merge=merge-changelog
++*.sh eol=lf
+diff --git a/winsup/configure.ac b/winsup/configure.ac
+index 9b9b59d..4dd5ccb 100644
+--- a/winsup/configure.ac
++++ b/winsup/configure.ac
+@@ -57,6 +57,40 @@ AC_CHECK_TOOL(RANLIB, ranlib, ranlib)
+ AC_CHECK_TOOL(STRIP, strip, strip)
+ AC_CHECK_TOOL(WINDRES, windres, windres)
+ 
++# Record msys2-runtime commit
++AC_ARG_WITH([msys2-runtime-commit],
++  [AS_HELP_STRING([--with-msys2-runtime-commit=COMMIT],
++		  [indicate the msys2-runtime commit corresponding to this build])],
++  [MSYS2_RUNTIME_COMMIT=$withval], [MSYS2_RUNTIME_COMMIT=yes])
++case "$MSYS2_RUNTIME_COMMIT" in
++no)
++    MSYS2_RUNTIME_COMMIT=
++    MSYS2_RUNTIME_COMMIT_SHORT=
++    MSYS2_RUNTIME_COMMIT_HEX=0
++    ;;
++yes|auto)
++    if MSYS2_RUNTIME_COMMIT="$(git --git-dir="$srcdir/../.git" rev-parse HEAD)"
++    then
++        MSYS2_RUNTIME_COMMIT_SHORT="$(expr "$MSYS2_RUNTIME_COMMIT" : '\(.\{,8\}\)')"
++        MSYS2_RUNTIME_COMMIT_HEX="0x${MSYS2_RUNTIME_COMMIT_SHORT}ul"
++    else
++        AC_MSG_WARN([Could not determine msys2-runtime commit])
++        MSYS2_RUNTIME_COMMIT=
++        MSYS2_RUNTIME_COMMIT_SHORT=
++        MSYS2_RUNTIME_COMMIT_HEX=0
++    fi
++    ;;
++*)
++    expr "$MSYS2_RUNTIME_COMMIT" : '@<:@0-9a-f@:>@\{6,64\}$' ||
++    AC_MSG_ERROR([Invalid commit name: "$MSYS2_RUNTIME_COMMIT"])
++    MSYS2_RUNTIME_COMMIT_SHORT="$(expr "$MSYS2_RUNTIME_COMMIT" : '\(.\{,8\}\)')"
++    MSYS2_RUNTIME_COMMIT_HEX="0x${MSYS2_RUNTIME_COMMIT_SHORT}ul"
++    ;;
++esac
++AC_SUBST(MSYS2_RUNTIME_COMMIT)
++AC_SUBST(MSYS2_RUNTIME_COMMIT_SHORT)
++AC_SUBST(MSYS2_RUNTIME_COMMIT_HEX)
++
+ AC_ARG_ENABLE(debugging,
+ [AS_HELP_STRING([--enable-debugging],[Build a cygwin DLL which has more consistency checking for debugging])],
+ [case "${enableval}" in
+@@ -84,11 +118,10 @@ AM_CONDITIONAL(BUILD_DOC, [test $enable_doc != "no"])
+ AC_CHECK_PROGS([DOCBOOK2XTEXI], [docbook2x-texi db2x_docbook2texi])
+ if test -z "$DOCBOOK2XTEXI" ; then
+     if test "x$enable_doc" != "xno"; then
+-        AC_MSG_ERROR([docbook2texi is required to build documentation])
+-    else
+-        unset DOCBOOK2XTEXI
+-        AM_MISSING_PROG([DOCBOOK2XTEXI], [docbook2texi])
++        AC_MSG_WARN([docbook2texi is required to build documentation])
+     fi
++    unset DOCBOOK2XTEXI
++    AM_MISSING_PROG([DOCBOOK2XTEXI], [docbook2texi])
+ fi
+ 
+ AC_CHECK_PROGS([XMLTO], [xmlto])
+@@ -106,6 +139,11 @@ if test "x$with_cross_bootstrap" != "xyes"; then
+     test -n "$MINGW_CXX" || AC_MSG_ERROR([no acceptable MinGW g++ found in \$PATH])
+     AC_CHECK_PROGS(MINGW_CC, ${target_cpu}-w64-mingw32-gcc)
+     test -n "$MINGW_CC" || AC_MSG_ERROR([no acceptable MinGW gcc found in \$PATH])
++
++    AC_CHECK_PROGS(MINGW32_CC, i686-w64-mingw32-gcc)
++    test -n "$MINGW32_CC" || AC_MSG_ERROR([no acceptable mingw32 gcc found in \$PATH])
++    AC_CHECK_PROGS(MINGW64_CC, x86_64-w64-mingw32-gcc)
++    test -n "$MINGW64_CC" || AC_MSG_ERROR([no acceptable mingw64 gcc found in \$PATH])
+ fi
+ AM_CONDITIONAL(CROSS_BOOTSTRAP, [test "x$with_cross_bootstrap" != "xyes"])
+ 
+diff --git a/winsup/cygserver/cygserver-config b/winsup/cygserver/cygserver-config
+index 3130de7..6fc3e06 100755
+--- a/winsup/cygserver/cygserver-config
++++ b/winsup/cygserver/cygserver-config
+@@ -86,7 +86,7 @@ done
+ 
+ # Check if running on NT
+ _sys="`uname`"
+-_nt=`expr "${_sys}" : "CYGWIN_NT"`
++_nt=`expr "${_sys}" : "MSYS_NT"`
+ 
+ # Check for running cygserver processes first.
+ if ps -e | grep -v grep | grep -q ${service_name}
+@@ -178,7 +178,7 @@ then
+     echo "Do you want to install cygserver as service?"
+     if request "(Say \"no\" if it's already installed as service)"
+     then
+-      if ! cygrunsrv -I ${service_name} -d "CYGWIN cygserver" -p /usr/sbin/cygserver
++      if ! cygrunsrv -I ${service_name} -d "MSYS cygserver" -p /usr/sbin/cygserver
+       then
+         echo
+ 	echo "Installation of cygserver as service failed.  Please check the"
+diff --git a/winsup/cygserver/sysv_shm.cc b/winsup/cygserver/sysv_shm.cc
+index 4578c53..4c3ea34 100644
+--- a/winsup/cygserver/sysv_shm.cc
++++ b/winsup/cygserver/sysv_shm.cc
+@@ -342,7 +342,6 @@ kern_shmat(struct thread *td, int shmid, const void *shmaddr, int shmflg)
+ 	struct shm_handle *shm_handle;
+ #endif
+ 	vm_offset_t attach_va;
+-	vm_prot_t prot;
+ 	vm_size_t size;
+ #ifndef __CYGWIN__
+ 	int rv;
+@@ -379,13 +378,6 @@ kern_shmat(struct thread *td, int shmid, const void *shmaddr, int shmflg)
+ 		goto done2;
+ 	}
+ 	size = round_page(shmseg->shm_segsz);
+-#ifdef VM_PROT_READ_IS_EXEC
+-	prot = VM_PROT_READ | VM_PROT_EXECUTE;
+-#else
+-	prot = VM_PROT_READ;
+-#endif
+-	if ((shmflg & SHM_RDONLY) == 0)
+-		prot |= VM_PROT_WRITE;
+ 	flags = MAP_ANON | MAP_SHARED;
+ 	debug_printf ("shmaddr: %x, shmflg: %x", shmaddr, shmflg);
+ #ifdef __CYGWIN__
+@@ -395,6 +387,14 @@ kern_shmat(struct thread *td, int shmid, const void *shmaddr, int shmflg)
+ 	   returns memory which isn't aligned to SHMLBA.  Go figure!  */
+ 	attach_va = (vm_offset_t)shmaddr;
+ #else
++	vm_prot_t prot;
++#ifdef VM_PROT_READ_IS_EXEC
++	prot = VM_PROT_READ | VM_PROT_EXECUTE;
++#else
++	prot = VM_PROT_READ;
++#endif
++	if ((shmflg & SHM_RDONLY) == 0)
++		prot |= VM_PROT_WRITE;
+ 	if (shmaddr) {
+ 		flags |= MAP_FIXED;
+ 		if (shmflg & SHM_RND) {
+diff --git a/winsup/cygserver/transport_pipes.h b/winsup/cygserver/transport_pipes.h
+index e101623..66272bc 100644
+--- a/winsup/cygserver/transport_pipes.h
++++ b/winsup/cygserver/transport_pipes.h
+@@ -11,7 +11,11 @@ details. */
+ #ifndef _TRANSPORT_PIPES_H
+ #define _TRANSPORT_PIPES_H
+ 
++#ifdef __MSYS__
++#define PIPE_NAME_PREFIX	L"\\\\.\\pipe\\msys-"
++#else
+ #define PIPE_NAME_PREFIX	L"\\\\.\\pipe\\cygwin-"
++#endif
+ #define PIPE_NAME_SUFFIX	L"-lpc"
+ 
+ /* Named pipes based transport, for security on NT */
+diff --git a/winsup/cygwin/Makefile.am b/winsup/cygwin/Makefile.am
+index 383f4f3..3a4ea16 100644
+--- a/winsup/cygwin/Makefile.am
++++ b/winsup/cygwin/Makefile.am
+@@ -17,6 +17,11 @@ if TARGET_X86_64
+ COMMON_CFLAGS+=-mcmodel=small
+ endif
+ 
++VERSION_CFLAGS = -DMSYS2_RUNTIME_COMMIT="\"@MSYS2_RUNTIME_COMMIT@\""
++VERSION_CFLAGS += -DMSYS2_RUNTIME_COMMIT_SHORT="\"@MSYS2_RUNTIME_COMMIT_SHORT@\""
++VERSION_CFLAGS += -DMSYS2_RUNTIME_COMMIT_HEX="@MSYS2_RUNTIME_COMMIT_HEX@"
++COMMON_CFLAGS += $(VERSION_CFLAGS)
++
+ AM_CFLAGS=$(cflags_common) $(COMMON_CFLAGS)
+ AM_CXXFLAGS=$(cxxflags_common) $(COMMON_CFLAGS) -fno-threadsafe-statics
+ 
+@@ -37,12 +42,12 @@ newlib_build=$(target_builddir)/newlib
+ toollibdir=$(tooldir)/lib
+ toolincludedir=$(tooldir)/include
+ 
+-# Parameters used in building the cygwin.dll.
++# Parameters used in building the msys-2.0.dll.
+ 
+-DLL_NAME=cygwin1.dll
+-NEW_DLL_NAME=new-cygwin1.dll
+-DEF_FILE=cygwin.def
+-LIB_NAME=libcygwin.a
++DLL_NAME=msys-2.0.dll
++NEW_DLL_NAME=new-msys-2.0.dll
++DEF_FILE=msys.def
++LIB_NAME=libmsys-2.0.a
+ 
+ #
+ # sources
+@@ -314,6 +319,7 @@ DLL_FILES= \
+ 	miscfuncs.cc \
+ 	mktemp.cc \
+ 	msg.cc \
++	msys2_path_conv.cc \
+ 	mount.cc \
+ 	net.cc \
+ 	netdb.cc \
+@@ -450,7 +456,7 @@ uname_version.c: .FORCE
+ version.cc: scripts/mkvers.sh include/cygwin/version.h winver.rc $(src_files)
+ 	@echo "Making version.cc and winver.o";\
+ 	export CC="$(CC)";\
+-	/bin/sh $(word 1,$^) $(word 2,$^) $(word 3,$^) $(WINDRES) $(CFLAGS)
++	/bin/sh $(word 1,$^) $(word 2,$^) $(word 3,$^) $(WINDRES) $(CFLAGS) $(VERSION_CFLAGS)
+ 
+ winver.o: version.cc
+ 
+@@ -589,16 +595,16 @@ LIBSERVER = $(cygserver_blddir)/libcygserver.a
+ $(LIBSERVER):
+ 	$(MAKE) -C $(cygserver_blddir) libcygserver.a
+ 
+-# We build as new-cygwin1.dll and rename at install time to overcome native
++# We build as new-msys-2.0.dll and rename at install time to overcome native
+ # rebuilding issues (we don't want the build tools to see a partially built
+-# cygwin1.dll and attempt to use it instead of the old one).
++# msys-2.0.dll and attempt to use it instead of the old one).
+ 
+ # linker script
+ LDSCRIPT=cygwin.sc
+ $(LDSCRIPT): $(LDSCRIPT).in
+ 	$(AM_V_GEN)$(CC) -E - -P < $^ -o $@
+ 
+-# cygwin dll
++# msys-2.0 dll
+ # Set PE and export table header timestamps to zero for reproducible builds.
+ $(NEW_DLL_NAME): $(LDSCRIPT) libdll.a $(VERSION_OFILES) $(LIBSERVER)\
+ 		  $(newlib_build)/libm.a $(newlib_build)/libc.a
+@@ -607,18 +613,18 @@ $(NEW_DLL_NAME): $(LDSCRIPT) libdll.a $(VERSION_OFILES) $(LIBSERVER)\
+ 	-Wl,--gc-sections -nostdlib -Wl,-T$(LDSCRIPT) \
+ 	-Wl,--dynamicbase -static \
+ 	$${SOURCE_DATE_EPOCH:+-Wl,--no-insert-timestamp} \
+-	-Wl,--heap=0 -Wl,--out-implib,cygdll.a -shared -o $@ \
++	-Wl,--heap=0 -Wl,--out-implib,msysdll.a -shared -o $@ \
+ 	-e @DLL_ENTRY@ $(DEF_FILE) \
+ 	-Wl,-whole-archive libdll.a -Wl,-no-whole-archive \
+ 	$(VERSION_OFILES) \
+ 	$(LIBSERVER) \
+ 	$(newlib_build)/libm.a \
+ 	$(newlib_build)/libc.a \
+-	-lgcc -lkernel32 -lntdll -Wl,-Map,cygwin.map
+-	@$(MKDIR_P) ${target_builddir}/winsup/testsuite/testinst/bin/
+-	$(AM_V_at)$(INSTALL_PROGRAM) $(NEW_DLL_NAME) ${target_builddir}/winsup/testsuite/testinst/bin/$(DLL_NAME)
++	-lgcc -lkernel32 -lntdll -Wl,-Map,msys.map
++	@$(MKDIR_P) ${target_builddir}/winsup/testsuite/testinst/usr/bin/
++	$(AM_V_at)$(INSTALL_PROGRAM) $(NEW_DLL_NAME) ${target_builddir}/winsup/testsuite/testinst/usr/bin/$(DLL_NAME)
+ 
+-# cygwin import library
++# msys-2.0 import library
+ toolopts=--cpu=@target_cpu@ --ar=@AR@ --as=@AS@ --nm=@NM@ --objcopy=@OBJCOPY@
+ 
+ $(DEF_FILE): scripts/gendef cygwin.din
+@@ -631,13 +637,14 @@ sigfe.s: $(DEF_FILE) tlsoffsets
+ 
+ LIBCOS=$(addsuffix .o,$(basename $(LIB_FILES)))
+ $(LIB_NAME): $(DEF_FILE) $(LIBCOS) | $(NEW_DLL_NAME)
+-	$(AM_V_GEN)$(srcdir)/scripts/mkimport $(toolopts) $(NEW_FUNCTIONS) $@ cygdll.a $(wordlist 2,99,$^)
++	$(AM_V_GEN)$(srcdir)/scripts/mkimport $(toolopts) $(NEW_FUNCTIONS) $@ msysdll.a $(wordlist 2,99,$^)
+ 
+ # sublibs
+ # import libraries for some subset of symbols indicated by given objects
+ speclib=\
+ 	$(srcdir)/scripts/speclib $(toolopts) \
+ 	--exclude='cygwin' \
++	--exclude='msys' \
+ 	--exclude='(?i:dll)' \
+ 	--exclude='reloc' \
+ 	--exclude='^main$$' \
+@@ -687,7 +694,7 @@ all-local: $(LIB_NAME) $(SUBLIBS)
+ clean-local:
+ 	-rm -f $(BUILT_SOURCES)
+ 	-rm -f $(DEF_FILE) sigfe.s
+-	-rm -f cygwin.sc cygdll.a cygwin.map
++	-rm -f cygwin.sc msysdll.a msys.map
+ 	-rm -f $(NEW_DLL_NAME)
+ 	-rm -f $(LIB_NAME) $(SUBLIBS)
+ 	-rm -f version.cc
+@@ -705,7 +712,7 @@ man_MANS = regex/regex.3 regex/regex.7
+ install-exec-hook: install-libs
+ install-data-local: install-headers install-ldif
+ 
+-install-libs:
++install-libs: install-toollibDATA
+ 	@$(MKDIR_P) $(DESTDIR)$(bindir)
+ 	$(INSTALL_PROGRAM) $(NEW_DLL_NAME) $(DESTDIR)$(bindir)/$(DLL_NAME)
+ 	@$(MKDIR_P) $(DESTDIR)$(toollibdir)
+diff --git a/winsup/cygwin/crt0.c b/winsup/cygwin/crt0.c
+index 1096e58..3160df4 100644
+--- a/winsup/cygwin/crt0.c
++++ b/winsup/cygwin/crt0.c
+@@ -9,12 +9,20 @@ details. */
+ 
+ extern int main (int argc, char **argv);
+ 
++#ifdef __MSYS__
++void msys_crt0 (int (*main) (int, char **));
++#else
+ void cygwin_crt0 (int (*main) (int, char **));
++#endif
+ 
+ void
+ mainCRTStartup ()
+ {
++#ifdef __MSYS__
++  msys_crt0 (main);
++#else
+   cygwin_crt0 (main);
++#endif
+ 
+   /* These are never actually called.  They are just here to force the inclusion
+      of things like -lbinmode.  */
+diff --git a/winsup/cygwin/cygwin.din b/winsup/cygwin/cygwin.din
+index deac201..073b8d0 100644
+--- a/winsup/cygwin/cygwin.din
++++ b/winsup/cygwin/cygwin.din
+@@ -1,4 +1,4 @@
+-LIBRARY "cygwin1.dll" BASE=0x180040000
++LIBRARY "msys-2.0.dll" BASE=0x180040000
+ 
+ EXPORTS
+ # Exported variables
+@@ -404,8 +404,8 @@ cygwin_attach_handle_to_fd SIGFE
+ cygwin_conv_path SIGFE
+ cygwin_conv_path_list SIGFE
+ cygwin_create_path SIGFE
+-cygwin_detach_dll SIGFE_MAYBE
+-cygwin_dll_init NOSIGFE
++msys_detach_dll SIGFE_MAYBE
++msys_dll_init NOSIGFE
+ cygwin_internal NOSIGFE
+ cygwin_logon_user SIGFE
+ cygwin_posix_path_list_p NOSIGFE
+diff --git a/winsup/cygwin/cygwin.sc.in b/winsup/cygwin/cygwin.sc.in
+index 69526f5..4dc5dae 100644
+--- a/winsup/cygwin/cygwin.sc.in
++++ b/winsup/cygwin/cygwin.sc.in
+@@ -1,6 +1,10 @@
+ #ifdef __x86_64__
+ OUTPUT_FORMAT(pei-x86-64)
++# ifdef __MSYS__
++SEARCH_DIR("/usr/x86_64-pc-msys/lib/w32api"); SEARCH_DIR("=/usr/lib/w32api");
++# else
+ SEARCH_DIR("/usr/x86_64-pc-cygwin/lib/w32api"); SEARCH_DIR("=/usr/lib/w32api");
++# endif
+ #else
+ #error unimplemented for this target
+ #endif
+diff --git a/winsup/cygwin/dcrt0.cc b/winsup/cygwin/dcrt0.cc
+index f4c09be..7c8a60b 100644
+--- a/winsup/cygwin/dcrt0.cc
++++ b/winsup/cygwin/dcrt0.cc
+@@ -154,12 +154,12 @@ isquote (char c)
+ 
+ /* Step over a run of characters delimited by quotes */
+ static /*__inline*/ char *
+-quoted (char *cmd, int winshell)
++quoted (char *cmd, int winshell, int glob)
+ {
+   char *p;
+   char quote = *cmd;
+ 
+-  if (!winshell)
++  if (!winshell || !glob)
+     {
+       char *p;
+       strcpy (cmd, cmd + 1);
+@@ -169,8 +169,8 @@ quoted (char *cmd, int winshell)
+     }
+ 
+   const char *s = quote == '\'' ? "'" : "\\\"";
+-  /* This must have been run from a Windows shell, so preserve
+-     quotes for globify to play with later. */
++  /* This must have been run from a Windows shell and globbing is enabled,
++     so preserve quotes for globify to play with later. */
+   while (*cmd && *++cmd)
+     if ((p = strpbrk (cmd, s)) == NULL)
+       {
+@@ -237,10 +237,20 @@ globify (char *word, char **&argv, int &argc, int &argvlen)
+ 	while (*++s && *s != quote)
+ 	  {
+ 	    mbstate_t mbs = { 0 };
++	    /* This used to be:
+ 	    if (dos_spec || *s != '\\')
+-	      /* nothing */;
++	      // nothing
+ 	    else if (s[1] == quote || s[1] == '\\')
+ 	      s++;
++	    With commit message:
++	       dcrt0.cc (globify): Don't use \ quoting when apparently quoting a DOS path
++	       spec, even within a quoted string.
++	    But that breaks the "literal quotes" part of '"C:/test.exe SOME_VAR=\"literal quotes\""'
++	    giving:    'C:/test.exe SOME_VAR=\literal quotes\' (with \'s between each character)
++	    instead of 'C:/test.exe SOME_VAR="literal quotes"' (with \'s between each character)
++	    */
++	    if (*s == '\\' && (s[1] == quote || s[1] == '\\'))
++	      s++;
+ 	    *p++ = '\\';
+ 	    size_t cnt = isascii (*s) ? 1 : mbrtowi (NULL, s, MB_CUR_MAX, &mbs);
+ 	    if (cnt <= 1 || cnt == (size_t)-1)
+@@ -292,7 +302,7 @@ globify (char *word, char **&argv, int &argc, int &argvlen)
+ /* Build argv, argc from string passed from Windows.  */
+ 
+ static void
+-build_argv (char *cmd, char **&argv, int &argc, int winshell)
++build_argv (char *cmd, char **&argv, int &argc, int winshell, int glob)
+ {
+   int argvlen = 0;
+   int nesting = 0;		// monitor "nesting" from insert_file
+@@ -301,6 +311,8 @@ build_argv (char *cmd, char **&argv, int &argc, int winshell)
+   argvlen = 0;
+   argv = NULL;
+ 
++  debug_printf ("cmd = '%s', winshell = %d, glob = %d", cmd, winshell, glob);
++
+   /* Scan command line until there is nothing left. */
+   while (*cmd)
+     {
+@@ -326,7 +338,7 @@ build_argv (char *cmd, char **&argv, int &argc, int winshell)
+ 		 a Cygwin process, or if the word starts with a '@'.
+ 		 In this case, the insert_file function needs an unquoted
+ 		 DOS filename and globbing isn't performed anyway. */
+-	      cmd = quoted (cmd, winshell && argc > 0 && *word != '@');
++	      cmd = quoted (cmd, winshell && argc > 0 && *word != '@', glob);
+ 	    }
+ 	  if (issep (*cmd))	// End of argument if space
+ 	    break;
+@@ -352,7 +364,7 @@ build_argv (char *cmd, char **&argv, int &argc, int winshell)
+ 	}
+ 
+       /* Add word to argv file after (optional) wildcard expansion. */
+-      if (!winshell || !argc || !globify (word, argv, argc, argvlen))
++      if (!glob || !argc || !globify (word, argv, argc, argvlen))
+ 	{
+ 	  debug_printf ("argv[%d] = '%s'", argc, word);
+ 	  argv[argc++] = word;
+@@ -519,7 +531,7 @@ get_cygwin_startup_info ()
+   child_info *res = (child_info *) si.lpReserved2;
+ 
+   if (si.cbReserved2 < EXEC_MAGIC_SIZE || !res
+-      || res->intro != PROC_MAGIC_GENERIC || res->magic != CHILD_INFO_MAGIC)
++      || res->intro != PROC_MAGIC_GENERIC || res->magic != (CHILD_INFO_MAGIC ^ MSYS2_RUNTIME_COMMIT_HEX))
+     {
+       strace.activate (false);
+       res = NULL;
+@@ -802,7 +814,7 @@ dll_crt0_1 (void *)
+ {
+   extern void initial_setlocale ();
+ 
+-  _my_tls.incyg++;
++  _my_tls.incyg = _my_tls.incyg + 1;
+   /* Inherit "parent" exec'ed process sigmask */
+   if (spawn_info && __in_forkee != FORKING)
+     _my_tls.sigmask = spawn_info->sigmask;
+@@ -907,6 +919,7 @@ dll_crt0_1 (void *)
+       /* Scan the command line and build argv.  Expand wildcards if not
+ 	 called from another cygwin process. */
+       build_argv (line, __argv, __argc,
++		  NOTSTATE (myself, PID_CYGPARENT),
+ 		  NOTSTATE (myself, PID_CYGPARENT) && allow_glob);
+ 
+       /* Convert argv[0] to posix rules if it's currently blatantly
+@@ -974,7 +987,7 @@ dll_crt0_1 (void *)
+     {
+       /* Handle any signals which may have arrived */
+       _my_tls.call_signal_handler ();
+-      _my_tls.incyg--;	/* Not in Cygwin anymore */
++      _my_tls.incyg = _my_tls.incyg - 1;	/* Not in Cygwin anymore */
+     }
+   else
+     {
+@@ -999,7 +1012,7 @@ dll_crt0_1 (void *)
+       /* Handle any signals which may have arrived */
+       sig_dispatch_pending (false);
+       _my_tls.call_signal_handler ();
+-      _my_tls.incyg--;	/* Not in Cygwin anymore */
++      _my_tls.incyg = _my_tls.incyg - 1;	/* Not in Cygwin anymore */
+       cygwin_exit (user_data->main (__argc, newargv, environ));
+     }
+   __asm__ ("				\n\
+@@ -1077,7 +1090,11 @@ dll_crt0 (per_process *uptr)
+    See winsup/testsuite/cygload for an example of how to use cygwin1.dll
+    from MSVC and non-cygwin MinGW applications.  */
+ extern "C" void
++#ifdef __MSYS__
++msys_dll_init ()
++#else
+ cygwin_dll_init ()
++#endif
+ {
+   static int _fmode;
+ 
+diff --git a/winsup/cygwin/dlfcn.cc b/winsup/cygwin/dlfcn.cc
+index e06616d..40d99dd 100644
+--- a/winsup/cygwin/dlfcn.cc
++++ b/winsup/cygwin/dlfcn.cc
+@@ -148,8 +148,13 @@ collect_basenames (pathfinder::basenamelist & basenames,
+   /* If the basename starts with "lib", ... */
+   if (!strncmp (basename, "lib", 3))
+     {
++#ifdef __MSYS__
++      /* ... replace "lib" with "msys-", before ... */
++      basenames.appendv ("msys-", 5, basename+3, baselen-3, ext, extlen, NULL);
++#else
+       /* ... replace "lib" with "cyg", before ... */
+       basenames.appendv ("cyg", 3, basename+3, baselen-3, ext, extlen, NULL);
++#endif
+     }
+   /* ... using original basename with new suffix. */
+   basenames.appendv (basename, baselen, ext, extlen, NULL);
+diff --git a/winsup/cygwin/dll_init.cc b/winsup/cygwin/dll_init.cc
+index 6fae8f1..4a7c338 100644
+--- a/winsup/cygwin/dll_init.cc
++++ b/winsup/cygwin/dll_init.cc
+@@ -913,7 +913,11 @@ dll_dllcrt0_1 (VOID *x)
+ }
+ 
+ extern "C" void
++#ifdef __MSYS__
++msys_detach_dll (dll *)
++#else
+ cygwin_detach_dll (dll *)
++#endif
+ {
+   HANDLE retaddr;
+   if (_my_tls.isinitialized ())
+diff --git a/winsup/cygwin/dtable.cc b/winsup/cygwin/dtable.cc
+index c1c153a..206f683 100644
+--- a/winsup/cygwin/dtable.cc
++++ b/winsup/cygwin/dtable.cc
+@@ -329,11 +329,7 @@ dtable::init_std_file_from_handle (int fd, HANDLE handle)
+       if (CTTY_IS_VALID (myself->ctty))
+ 	dev.parse (myself->ctty);
+       else
+-	{
+-	  dev.parse (FH_CONSOLE);
+-	  CloseHandle (handle);
+-	  handle = INVALID_HANDLE_VALUE;
+-	}
++	dev.parse (FH_CONSOLE);
+     }
+   else if (GetCommState (handle, &dcb))
+     /* FIXME: Not right - assumes ttyS0 */
+@@ -1001,9 +997,15 @@ handle_to_fn (HANDLE h, char *posix_fn)
+       if (wcsncasecmp (w32, DEV_NAMED_PIPE, DEV_NAMED_PIPE_LEN) == 0)
+ 	{
+ 	  w32 += DEV_NAMED_PIPE_LEN;
++#ifdef __MSYS__
++	  if (wcsncmp (w32, L"msys-", WCLEN (L"msys-")) != 0)
++	    return false;
++	  w32 += WCLEN (L"msys-");
++#else
+ 	  if (wcsncmp (w32, L"cygwin-", WCLEN (L"cygwin-")) != 0)
+ 	    return false;
+ 	  w32 += WCLEN (L"cygwin-");
++#endif
+ 	  /* Check for installation key and trailing dash. */
+ 	  w32len = cygheap->installation_key.Length / sizeof (WCHAR);
+ 	  if (w32len
+diff --git a/winsup/cygwin/environ.cc b/winsup/cygwin/environ.cc
+index d4cedcb..4e04921 100644
+--- a/winsup/cygwin/environ.cc
++++ b/winsup/cygwin/environ.cc
+@@ -36,12 +36,14 @@ static char **lastenviron;
+ /* Parse CYGWIN options */
+ 
+ static NO_COPY bool export_settings = false;
++static bool emptyenvvalues = true;
+ 
+ enum settings
+   {
+     isfunc,
+     setdword,
+     setbool,
++    setnegbool,
+     setbit
+   };
+ 
+@@ -88,6 +90,10 @@ set_winsymlinks (const char *buf)
+   else if (ascii_strncasematch (buf, "native", 6))
+     allow_winsymlinks = ascii_strcasematch (buf + 6, "strict")
+ 			? WSYM_nativestrict : WSYM_native;
++  else if (ascii_strncasematch (buf, "deepcopy", 8))
++    allow_winsymlinks = WSYM_deepcopy;
++  else
++    allow_winsymlinks = WSYM_sysfile;
+ }
+ 
+ /* The structure below is used to set up an array which is used to
+@@ -114,9 +120,12 @@ static struct parse_thing
+   } known[] NO_COPY =
+ {
+   {"disable_pcon", {&disable_pcon}, setbool, NULL, {{false}, {true}}},
++  {"emptyenvvalues", {&emptyenvvalues}, setbool, NULL, {{false}, {true}}},
++  {"enable_pcon", {&disable_pcon}, setnegbool, NULL, {{true}, {false}}},
+   {"error_start", {func: error_start_init}, isfunc, NULL, {{0}, {0}}},
+   {"export", {&export_settings}, setbool, NULL, {{false}, {true}}},
+   {"glob", {func: glob_init}, isfunc, NULL, {{0}, {s: "normal"}}},
++  {"nativeinnerlinks", {&nativeinnerlinks}, setbool, NULL, {{false}, {true}}},
+   {"pipe_byte", {&pipe_byte}, setbool, NULL, {{false}, {true}}},
+   {"proc_retry", {func: set_proc_retry}, isfunc, NULL, {{0}, {5}}},
+   {"reset_com", {&reset_com}, setbool, NULL, {{false}, {true}}},
+@@ -192,7 +201,11 @@ parse_options (const char *inbuf)
+       if (export_settings)
+ 	{
+ 	  debug_printf ("%s", newbuf + 1);
++#ifdef __MSYS__
++	  setenv ("MSYS", newbuf + 1, 1);
++#else
+ 	  setenv ("CYGWIN", newbuf + 1, 1);
++#endif
+ 	}
+       return;
+     }
+@@ -236,6 +249,13 @@ parse_options (const char *inbuf)
+ 		  *k->setting.b = !!strtol (eq, NULL, 0);
+ 		debug_printf ("%s%s", *k->setting.b ? "" : "no", k->name);
+ 		break;
++	      case setnegbool:
++		if (!istrue || !eq)
++		  *k->setting.b = k->values[istrue].i;
++		else
++		  *k->setting.b = !strtol (eq, NULL, 0);
++		debug_printf ("%s%s", !*k->setting.b ? "" : "no", k->name);
++		break;
+ 	      case setbit:
+ 		*k->setting.x &= ~k->values[istrue].i;
+ 		if (istrue || (eq && strtol (eq, NULL, 0)))
+@@ -305,6 +325,8 @@ static win_env conv_envvars[] =
+     {NL ("HOME="), NULL, NULL, env_path_to_posix, env_path_to_win32, false},
+     {NL ("LD_LIBRARY_PATH="), NULL, NULL,
+ 			       env_plist_to_posix, env_plist_to_win32, true},
++    {NL ("ORIGINAL_PATH="), NULL, NULL, env_PATH_to_posix, env_plist_to_win32, true},
++    {NL ("SHELL="), NULL, NULL, env_path_to_posix, env_path_to_win32, true, true},
+     {NL ("TMPDIR="), NULL, NULL, env_path_to_posix, env_path_to_win32, false},
+     {NL ("TMP="), NULL, NULL, env_path_to_posix, env_path_to_win32, false},
+     {NL ("TEMP="), NULL, NULL, env_path_to_posix, env_path_to_win32, false},
+@@ -330,10 +352,10 @@ static const unsigned char conv_start_chars[256] =
+     0,        0,        0,        0,        0,        0,        0,        0,
+     /*  72 */
+ /*  H         I         J         K         L         M         N         O */
+-    WC,       0,        0,        0,        WC,       0,        0,        0,
++    WC,       0,        0,        0,        WC,       0,        0,        WC,
+     /*  80 */
+ /*  P         Q         R         S         T         U         V         W */
+-    WC,       0,        0,        0,        WC,       0,        0,        0,
++    WC,       0,        0,        WC,       WC,       0,        0,        0,
+     /*  88 */
+ /*  x         Y         Z                                                   */
+     0,        0,        0,        0,        0,        0,        0,        0,
+@@ -362,6 +384,7 @@ win_env::operator = (struct win_env& x)
+   toposix = x.toposix;
+   towin32 = x.towin32;
+   immediate = false;
++  skip_if_empty = x.skip_if_empty;
+   return *this;
+ }
+ 
+@@ -383,6 +406,8 @@ win_env::add_cache (const char *in_posix, const char *in_native)
+       native = (char *) realloc (native, namelen + 1 + strlen (in_native));
+       stpcpy (stpcpy (native, name), in_native);
+     }
++  else if (skip_if_empty && !*in_posix)
++    native = (char *) calloc(1, 1);
+   else
+     {
+       tmp_pathbuf tp;
+@@ -448,6 +473,8 @@ posify_maybe (char **here, const char *value, char *outenv)
+     return;
+ 
+   int len = strcspn (src, "=") + 1;
++  if (conv->skip_if_empty && !src[len])
++    return;
+ 
+   /* Turn all the items from c:<foo>;<bar> into their
+      mounted equivalents - if there is one.  */
+@@ -651,7 +678,7 @@ _addenv (const char *name, const char *value, int overwrite)
+   win_env *spenv;
+   if ((spenv = getwinenv (envhere)))
+     spenv->add_cache (value);
+-  if (strcmp (name, "CYGWIN") == 0)
++  if (strcmp (name, "MSYS") == 0)
+     parse_options (value);
+ 
+   return 0;
+@@ -754,6 +781,9 @@ static struct renv {
+ } renv_arr[] = {
+ 	{ NL("COMMONPROGRAMFILES=") },		// 0
+ 	{ NL("COMSPEC=") },
++#ifdef __MSYS__
++	{ NL("MSYSTEM=") },			// 2
++#endif /* __MSYS__ */
+ 	{ NL("PATH=") },			// 2
+ 	{ NL("PROGRAMFILES=") },
+ 	{ NL("SYSTEMDRIVE=") },			// 4
+@@ -765,10 +795,21 @@ static struct renv {
+ #define RENV_SIZE (sizeof (renv_arr) / sizeof (renv_arr[0]))
+ 
+ /* Set of first characters of the above list of variables. */
+-static const char idx_arr[] = "CPSTW";
++static const char idx_arr[] =
++#ifdef __MSYS__
++	"CMPSTW";
++#else
++	"CPSTW";
++#endif
+ /* Index into renv_arr at which the variables with this specific character
+    starts. */
+-static const int start_at[] = { 0, 2, 4, 6, 8 };
++static const int start_at[] = {
++#ifdef __MSYS__
++				0, 2, 3, 5, 7, 9
++#else
++				0, 2, 4, 6, 8
++#endif
++								};
+ 
+ /* Turn environment variable part of a=b string into uppercase - for some
+    environment variables only. */
+@@ -836,7 +877,11 @@ environ_init (char **envp, int envc)
+       dumper_init ();
+       if (envp_passed_in)
+ 	{
++#ifdef __MSYS__
++	  p = getenv ("MSYS");
++#else
+ 	  p = getenv ("CYGWIN");
++#endif
+ 	  if (p)
+ 	    parse_options (p);
+ 	}
+@@ -882,9 +927,23 @@ win32env_to_cygenv (PWCHAR rawenv, bool posify)
+       char *eq = strchrnul (newp, '=');
+       ucenv (newp, eq);    /* uppercase env vars which need it */
+       if (*newp == 'T' && strncmp (newp, "TERM=", 5) == 0)
+-        sawTERM = 1;
++	    {
++	      /* backwards compatibility: override TERM=msys by TERM=cygwin */
++	      if (strcmp (newp + 5, "msys") == 0)
++		{
++		  free(newp);
++		  i--;
++		  continue;
++		}
++	      sawTERM = 1;
++	    }
++#ifdef __MSYS__
++      else if (*newp == 'M' && strncmp (newp, "MSYS=", 5) == 0)
++        parse_options (newp + 5);
++#else
+       else if (*newp == 'C' && strncmp (newp, "CYGWIN=", 7) == 0)
+         parse_options (newp + 7);
++#endif
+       if (*eq && posify)
+         posify_maybe (envp + i, *++eq ? eq : --eq, tmpbuf);
+       debug_printf ("%p: %s", envp[i], envp[i]);
+@@ -959,6 +1018,7 @@ static NO_COPY spenv spenvs[] =
+   {NL ("HOMEPATH="), false, false, &cygheap_user::env_homepath},
+   {NL ("LOGONSERVER="), false, false, &cygheap_user::env_logsrv},
+   {NL ("PATH="), false, true, NULL},
++  {NL ("MSYSTEM="), true, true, NULL},
+   {NL ("SYSTEMDRIVE="), false, true, NULL},
+   {NL ("SYSTEMROOT="), true, true, &cygheap_user::env_systemroot},
+   {NL ("USERDOMAIN="), false, false, &cygheap_user::env_domain},
+@@ -1046,7 +1106,7 @@ env_compare (const void *key, const void *memb)
+    to the child. */
+ char **
+ build_env (const char * const *envp, PWCHAR &envblock, int &envc,
+-	   bool no_envblock, HANDLE new_token)
++	   bool no_envblock, HANDLE new_token, bool keep_posix)
+ {
+   PWCHAR cwinenv = NULL;
+   size_t winnum = 0;
+@@ -1132,6 +1192,10 @@ build_env (const char * const *envp, PWCHAR &envblock, int &envc,
+ 
+   int tl = 0;
+   char **pass_dstp;
++#ifdef __MSYS__
++  char *msys2_env_conv_excl_env = NULL;
++  size_t msys2_env_conv_excl_count = 0;
++#endif
+   char **pass_env = (char **) alloca (sizeof (char *)
+ 				      * (n + winnum + SPENVS_SIZE + 1));
+   /* Iterate over input list, generating a new environment list and refreshing
+@@ -1139,6 +1203,32 @@ build_env (const char * const *envp, PWCHAR &envblock, int &envc,
+   for (srcp = envp, dstp = newenv, pass_dstp = pass_env; *srcp; srcp++)
+     {
+       bool calc_tl = !no_envblock;
++#ifdef __MSYS__
++      if (ascii_strncasematch(*srcp, "MSYS=", 5))
++        {
++          parse_options (*srcp + 5);
++	}
++      else if (!keep_posix)
++        {
++          /* Don't pass timezone environment to non-msys applications */
++          if (ascii_strncasematch(*srcp, "TZ=", 3))
++            {
++              const char *v = *srcp + 3;
++              if (*v == ':')
++                goto next1;
++              for (; *v; v++)
++                if (!isalpha(*v) && !isdigit(*v) &&
++                    *v != '-' && *v != '+' && *v != ':')
++                  goto next1;
++            }
++          else if (ascii_strncasematch(*srcp, "MSYS2_ENV_CONV_EXCL=", 20))
++            {
++              msys2_env_conv_excl_env = (char*)alloca (strlen(&(*srcp)[20])+1);
++              strcpy (msys2_env_conv_excl_env, &(*srcp)[20]);
++              msys2_env_conv_excl_count = string_split_delimited (msys2_env_conv_excl_env, ';');
++            }
++        }
++#endif
+       /* Look for entries that require special attention */
+       for (unsigned i = 0; i < SPENVS_SIZE; i++)
+ 	if (!saw_spenv[i] && (*dstp = spenvs[i].retrieve (no_envblock, *srcp)))
+@@ -1242,11 +1332,11 @@ build_env (const char * const *envp, PWCHAR &envblock, int &envc,
+ 	     Note that this doesn't stop invalid strings without '=' in it
+ 	     etc., but we're opting for speed here for now.  Adding complete
+ 	     checking would be pretty expensive. */
+-	  if (len == 1 || !*rest)
++	  if (len == 1 || (!emptyenvvalues && !*rest))
+ 	    continue;
+ 
+ 	  /* See if this entry requires posix->win32 conversion. */
+-	  conv = getwinenv (*srcp, rest, &temp);
++	  conv = !*rest ? NULL : getwinenv (*srcp, rest, &temp);
+ 	  if (conv)
+ 	    {
+ 	      p = conv->native;	/* Use win32 path */
+@@ -1259,6 +1349,16 @@ build_env (const char * const *envp, PWCHAR &envblock, int &envc,
+ 		  saw_PATH = true;
+ 		}
+ 	    }
++#ifdef __MSYS__
++	  else if (!keep_posix && *rest) {
++	    char *win_arg = arg_heuristic_with_exclusions
++		   (*srcp, msys2_env_conv_excl_env, msys2_env_conv_excl_count);
++	    debug_printf("WIN32_PATH is %s", win_arg);
++	    p = cstrdup1(win_arg);
++	    if (win_arg != *srcp)
++	      free (win_arg);
++	  }
++#endif
+ 	  else
+ 	    p = *srcp;		/* Don't worry about it */
+ 
+diff --git a/winsup/cygwin/exceptions.cc b/winsup/cygwin/exceptions.cc
+index df7c9ba..9d724c2 100644
+--- a/winsup/cygwin/exceptions.cc
++++ b/winsup/cygwin/exceptions.cc
+@@ -29,6 +29,7 @@ details. */
+ #include "exception.h"
+ #include "posix_timer.h"
+ #include "gcc_seh.h"
++#include "cygwin/exit_process.h"
+ 
+ /* Define macros for CPU-agnostic register access.  The _CX_foo
+    macros are for access into CONTEXT, the _MC_foo ones for access into
+@@ -528,14 +529,14 @@ int exec_prepared_command (PWCHAR command)
+   PWCHAR rawenv = GetEnvironmentStringsW () ;
+   for (PWCHAR p = rawenv; *p != L'\0'; p = wcschr (p, L'\0') + 1)
+     {
+-      if (wcsncmp (p, L"CYGWIN=", wcslen (L"CYGWIN=")) == 0)
++      if (wcsncmp (p, L"MSYS=", wcslen (L"MSYS=")) == 0)
+ 	{
+ 	  PWCHAR q = wcsstr (p, L"error_start") ;
+ 	  /* replace 'error_start=...' with '_rror_start=...' */
+ 	  if (q)
+ 	    {
+ 	      *q = L'_' ;
+-	      SetEnvironmentVariableW (L"CYGWIN", p + wcslen (L"CYGWIN=")) ;
++	      SetEnvironmentVariableW (L"MSYS", p + wcslen (L"MSYS=")) ;
+ 	    }
+ 	  break;
+ 	}
+@@ -825,7 +826,7 @@ exception::handle (EXCEPTION_RECORD *e, exception_list *frame, CONTEXT *in,
+      undefined so we just set those to the faulting instruction too.  */
+   si.si_addr = (si.si_signo == SIGSEGV || si.si_signo == SIGBUS)
+ 	       ? (void *) e->ExceptionInformation[1] : (void *) in->_CX_instPtr;
+-  me.incyg++;
++  me.incyg = me.incyg + 1;
+   sig_send (NULL, si, &me);	/* Signal myself */
+   if ((NTSTATUS) e->ExceptionCode == STATUS_STACK_OVERFLOW)
+     {
+@@ -840,7 +841,7 @@ exception::handle (EXCEPTION_RECORD *e, exception_list *frame, CONTEXT *in,
+       global_sigs[SIGSEGV].sa_handler = SIG_DFL;
+       sig_send (NULL, si, &me);
+     }
+-  me.incyg--;
++  me.incyg = me.incyg - 1;
+   e->ExceptionFlags = 0;
+   return ExceptionContinueExecution;
+ }
+@@ -1671,10 +1672,25 @@ exit_sig:
+ dosig:
+   if (have_execed && (ch_spawn.iscygwin () || !is_stop_or_cont (si.si_signo)))
+     {
+-      sigproc_printf ("terminating captive process");
+-      if (::cygheap->ctty)
+-	::cygheap->ctty->cleanup_before_exit ();
+-      TerminateProcess (ch_spawn, sigExeced = si.si_signo);
++      switch (si.si_signo)
++        {
++        case SIGUSR1:
++        case SIGUSR2:
++        case SIGCONT:
++        case SIGSTOP:
++        case SIGTSTP:
++        case SIGTTIN:
++        case SIGTTOU:
++          system_printf ("Suppressing signal %d to win32 process (pid %u)",
++              (int)si.si_signo, (unsigned int)GetProcessId(ch_spawn));
++          goto done;
++        default:
++          sigproc_printf ("terminating captive process");
++          if (::cygheap->ctty)
++	    ::cygheap->ctty->cleanup_before_exit ();
++          rc = exit_process_tree (ch_spawn, 128 + (sigExeced = si.si_signo));
++          goto done;
++        }
+     }
+   /* Dispatch to the appropriate function. */
+   sigproc_printf ("signal %d, signal handler %p", si.si_signo, handler);
+diff --git a/winsup/cygwin/external.cc b/winsup/cygwin/external.cc
+index 50a5af2..a20ea07 100644
+--- a/winsup/cygwin/external.cc
++++ b/winsup/cygwin/external.cc
+@@ -141,7 +141,7 @@ create_winenv (const char * const *env)
+   int unused_envc;
+   PWCHAR envblock = NULL;
+   char **envp = build_env (env ?: environ, envblock, unused_envc, false,
+-			   NULL);
++			   NULL, true);
+   PWCHAR p = envblock;
+ 
+   if (envp)
+diff --git a/winsup/cygwin/fhandler/console.cc b/winsup/cygwin/fhandler/console.cc
+index 5dc5f2f..128bcf5 100644
+--- a/winsup/cygwin/fhandler/console.cc
++++ b/winsup/cygwin/fhandler/console.cc
+@@ -1086,8 +1086,10 @@ fhandler_console::cleanup_for_non_cygwin_app (handle_set_t *p)
+   set_disable_master_thread (con.owner == GetCurrentProcessId ());
+   /* conmode can be tty::restore when non-cygwin app is
+      exec'ed from login shell. */
+-  set_output_mode (conmode, ti, p);
+-  set_input_mode (conmode, ti, p);
++  if (con.curr_output_mode != conmode)
++    set_output_mode (conmode, ti, p);
++  if (con.curr_input_mode != conmode)
++    set_input_mode (conmode, ti, p);
+   ReleaseMutex (p->cons_mode_mutex);
+ }
+ 
+@@ -2116,6 +2118,7 @@ fhandler_console::open (int flags, mode_t)
+ 	setenv ("TERM", "cygwin", 1);
+     }
+ 
++
+   /* Another process may hold cons_mode_mutex while waiting for the
+      master thread to acknowledge a state change. */
+   if (GetCurrentProcessId () == con.owner)
+@@ -2140,12 +2143,24 @@ fhandler_console::open (int flags, mode_t)
+   /* close() restores both modes even when stdio is redirected. */
+   prev_input_mode_backup = con.prev_input_mode;
+   prev_output_mode_backup = con.prev_output_mode;
+-  if (con.curr_input_mode != tty::cygwin)
++
++  HANDLE h_in = GetStdHandle (STD_INPUT_HANDLE);
++  HANDLE h_out = GetStdHandle (STD_OUTPUT_HANDLE);
++  HANDLE h_err = GetStdHandle (STD_ERROR_HANDLE);
++
++  DWORD dummy;
++  bool in_is_console = GetConsoleMode (h_in, &dummy);
++  bool out_is_console =
++    GetConsoleMode (h_out, &dummy) || GetConsoleMode (h_err, &dummy);
++  if (in_is_console)
++    CloseHandle (h_in);
++
++  if (in_is_console && con.curr_input_mode != tty::cygwin)
+     {
+       GetConsoleMode (get_handle (), &con.prev_input_mode);
+       set_input_mode (tty::cygwin, &get_ttyp ()->ti, &handle_set);
+     }
+-  if (con.curr_output_mode != tty::cygwin)
++  if (out_is_console && con.curr_output_mode != tty::cygwin)
+     {
+       GetConsoleMode (get_output_handle (), &con.prev_output_mode);
+       set_output_mode (tty::cygwin, &get_ttyp ()->ti, &handle_set);
+@@ -2245,14 +2260,15 @@ fhandler_console::close (int flag)
+ {
+   debug_printf ("closing: %p, %p", get_handle (), get_output_handle ());
+ 
+-  if (shared_console_info[unit] && con.curr_input_mode != tty::restore
+-      && (dev_t) myself->ctty == get_device ()
++  if (shared_console_info[unit] && (dev_t) myself->ctty == get_device ()
+       && cons_mode_on_close (&handle_set) == tty::restore)
+     {
+       WaitForSingleObject (cons_mode_mutex, mutex_timeout);
+       set_disable_master_thread (true, this);
+-      set_output_mode (tty::restore, &get_ttyp ()->ti, &handle_set);
+-      set_input_mode (tty::restore, &get_ttyp ()->ti, &handle_set);
++      if (con.curr_output_mode != tty::restore)
++	set_output_mode (tty::restore, &get_ttyp ()->ti, &handle_set);
++      if (con.curr_input_mode != tty::restore)
++	set_input_mode (tty::restore, &get_ttyp ()->ti, &handle_set);
+       ReleaseMutex (cons_mode_mutex);
+     }
+ 
+@@ -2487,8 +2503,10 @@ fhandler_console::tcsetattr (int a, struct termios const *t)
+ {
+   get_ttyp ()->ti = *t;
+   WaitForSingleObject (cons_mode_mutex, mutex_timeout);
+-  set_input_mode (tty::cygwin, t, &handle_set);
+-  set_output_mode (tty::cygwin, t, &handle_set);
++  if (con.curr_input_mode == tty::cygwin)
++    set_input_mode (tty::cygwin, t, &handle_set);
++  if (con.curr_output_mode == tty::cygwin)
++    set_output_mode (tty::cygwin, t, &handle_set);
+   ReleaseMutex (cons_mode_mutex);
+   return 0;
+ }
+diff --git a/winsup/cygwin/fhandler/pipe.cc b/winsup/cygwin/fhandler/pipe.cc
+index 2ff5dfa..11ef78c 100644
+--- a/winsup/cygwin/fhandler/pipe.cc
++++ b/winsup/cygwin/fhandler/pipe.cc
+@@ -798,7 +798,11 @@ fhandler_pipe::close (int flag)
+   return ret;
+ }
+ 
++#ifdef __MSYS__
++#define PIPE_INTRO "\\\\.\\pipe\\msys-"
++#else
+ #define PIPE_INTRO "\\\\.\\pipe\\cygwin-"
++#endif
+ 
+ /* Create a pipe, and return handles to the read and write ends,
+    just like CreatePipe, but ensure that the write end permits
+diff --git a/winsup/cygwin/fhandler/pty.cc b/winsup/cygwin/fhandler/pty.cc
+index 7c78ac6..26d1776 100644
+--- a/winsup/cygwin/fhandler/pty.cc
++++ b/winsup/cygwin/fhandler/pty.cc
+@@ -902,7 +902,11 @@ fhandler_pty_slave::open (int flags, mode_t)
+       pipe_reply repl;
+       DWORD len;
+ 
++#ifdef __MSYS__
++      __small_sprintf (buf, "\\\\.\\pipe\\msys-%S-pty%d-master-ctl",
++#else
+       __small_sprintf (buf, "\\\\.\\pipe\\cygwin-%S-pty%d-master-ctl",
++#endif
+ 		       &cygheap->installation_key, get_minor ());
+       termios_printf ("dup handles via master control pipe %s", buf);
+       if (!CallNamedPipe (buf, &req, sizeof req, &repl, sizeof repl,
+@@ -1166,7 +1170,11 @@ fhandler_pty_slave::reset_switch_to_nat_pipe (void)
+ 		    {
+ 		      char pipe[MAX_PATH];
+ 		      __small_sprintf (pipe,
++#ifdef __MSYS__
++			       "\\\\.\\pipe\\msys-%S-pty%d-master-ctl",
++#else
+ 			       "\\\\.\\pipe\\cygwin-%S-pty%d-master-ctl",
++#endif
+ 			       &cygheap->installation_key, get_minor ());
+ 		      pipe_request req = { GET_HANDLES, GetCurrentProcessId () };
+ 		      pipe_reply repl;
+@@ -1646,9 +1654,15 @@ fhandler_pty_slave::tcflush (int queue)
+   if (queue == TCIFLUSH || queue == TCIOFLUSH)
+     {
+       char pipe[MAX_PATH];
++#ifdef __MSYS__
++      __small_sprintf (pipe,
++		       "\\\\.\\pipe\\msys-%S-pty%d-master-ctl",
++		       &cygheap->installation_key, get_minor ());
++#else
+       __small_sprintf (pipe,
+ 		       "\\\\.\\pipe\\cygwin-%S-pty%d-master-ctl",
+ 		       &cygheap->installation_key, get_minor ());
++#endif
+       pipe_request req = { FLUSH_INPUT, GetCurrentProcessId () };
+       pipe_reply repl;
+       DWORD n;
+@@ -2104,7 +2118,11 @@ fhandler_pty_master::close (int flag)
+ 	  pipe_reply repl;
+ 	  DWORD len;
+ 
++#ifdef __MSYS__
++	  __small_sprintf (buf, "\\\\.\\pipe\\msys-%S-pty%d-master-ctl",
++#else
+ 	  __small_sprintf (buf, "\\\\.\\pipe\\cygwin-%S-pty%d-master-ctl",
++#endif
+ 			   &cygheap->installation_key, get_minor ());
+ 	  acquire_output_mutex (mutex_timeout);
+ 	  if (master_ctl)
+@@ -3261,7 +3279,11 @@ fhandler_pty_master::setup ()
+ 
+   /* Create master control pipe which allows the master to duplicate
+      the pty pipe handles to processes which deserve it. */
++#ifdef __MSYS__
++  __small_sprintf (buf, "\\\\.\\pipe\\msys-%S-pty%d-master-ctl",
++#else
+   __small_sprintf (buf, "\\\\.\\pipe\\cygwin-%S-pty%d-master-ctl",
++#endif
+ 		   &cygheap->installation_key, unit);
+   master_ctl = CreateNamedPipe (buf, PIPE_ACCESS_DUPLEX
+ 				     | FILE_FLAG_FIRST_PIPE_INSTANCE,
+@@ -4154,7 +4176,11 @@ fhandler_pty_slave::transfer_input (tty::xfer_dir dir, HANDLE from, tty *ttyp,
+     {
+       char pipe[MAX_PATH];
+       __small_sprintf (pipe,
++#ifdef __MSYS__
++		       "\\\\.\\pipe\\msys-%S-pty%d-master-ctl",
++#else
+ 		       "\\\\.\\pipe\\cygwin-%S-pty%d-master-ctl",
++#endif
+ 		       &cygheap->installation_key, ttyp->get_minor ());
+       pipe_request req = { GET_HANDLES, GetCurrentProcessId () };
+       pipe_reply repl;
+diff --git a/winsup/cygwin/fork.cc b/winsup/cygwin/fork.cc
+index 2aa5273..3a9d2b6 100644
+--- a/winsup/cygwin/fork.cc
++++ b/winsup/cygwin/fork.cc
+@@ -44,8 +44,8 @@ class frok
+   int child_pid;
+   int this_errno;
+   HANDLE hchild;
+-  int parent (volatile char * volatile here);
+-  int child (volatile char * volatile here);
++  int parent (volatile char *here);
++  int child (volatile char *here);
+   bool error (const char *fmt, ...);
+   friend int dofork (void **proc, bool *with_forkables);
+ };
+@@ -132,7 +132,7 @@ child_info::prefork (bool detached)
+ }
+ 
+ int
+-frok::child (volatile char * volatile here)
++frok::child (volatile char *here)
+ {
+   HANDLE& hParent = ch.parent;
+ 
+@@ -203,7 +203,7 @@ frok::child (volatile char * volatile here)
+ }
+ 
+ int
+-frok::parent (volatile char * volatile stack_here)
++frok::parent (volatile char *stack_here)
+ {
+   HANDLE forker_finished;
+   DWORD rc;
+diff --git a/winsup/cygwin/globals.cc b/winsup/cygwin/globals.cc
+index d8e058f..30a2da1 100644
+--- a/winsup/cygwin/globals.cc
++++ b/winsup/cygwin/globals.cc
+@@ -57,6 +57,7 @@ enum winsym_t
+   WSYM_nativestrict,
+   WSYM_nfs,
+   WSYM_sysfile,
++  WSYM_deepcopy
+ };
+ 
+ exit_states NO_COPY exit_state;
+@@ -69,10 +70,11 @@ bool allow_glob = true;
+ bool ignore_case_with_glob;
+ bool pipe_byte = true; /* Default to byte mode so that C# programs work. */
+ bool reset_com;
+-bool wincmdln;
+-winsym_t allow_winsymlinks = WSYM_default;
++bool wincmdln = true;
++winsym_t allow_winsymlinks = WSYM_deepcopy;
+ bool disable_pcon;
+ bool winjitdebug = false;
++bool nativeinnerlinks = true;
+ 
+ /* Taken from BSD libc:
+    This variable is zero until a process has created a pthread.  It is used
+diff --git a/winsup/cygwin/hookapi.cc b/winsup/cygwin/hookapi.cc
+index ee2edba..9f31a71 100644
+--- a/winsup/cygwin/hookapi.cc
++++ b/winsup/cygwin/hookapi.cc
+@@ -379,7 +379,11 @@ hook_or_detect_cygwin (const char *name, const void *fn, WORD& subsys, HANDLE h)
+   for (PIMAGE_IMPORT_DESCRIPTOR pd = pdfirst; pd->FirstThunk; pd++)
+     {
+       if (!ascii_strcasematch (rva (PSTR, map ?: (char *) hm, pd->Name - delta),
++#ifdef __MSYS__
++			       "msys-2.0.dll"))
++#else
+ 			       "cygwin1.dll"))
++#endif
+ 	continue;
+       if (!fn)
+ 	{
+diff --git a/winsup/cygwin/include/cygwin/cygwin_dll.h b/winsup/cygwin/include/cygwin/cygwin_dll.h
+index 1e4cf98..b77598b 100644
+--- a/winsup/cygwin/include/cygwin/cygwin_dll.h
++++ b/winsup/cygwin/include/cygwin/cygwin_dll.h
+@@ -24,8 +24,8 @@ details. */
+ CDECL_BEGIN								      \
+   int Entry (HINSTANCE h, DWORD reason, void *ptr);	              \
+   typedef int (*mainfunc) (int, char **, char **);			      \
+-  extern PVOID cygwin_attach_dll (HMODULE, mainfunc);			      \
+-  extern void cygwin_detach_dll (PVOID);				      \
++  extern PVOID msys_attach_dll (HMODULE, mainfunc);			      \
++  extern void msys_detach_dll (PVOID);				      \
+ CDECL_END								      \
+ 									      \
+ static HINSTANCE storedHandle;						      \
+@@ -42,7 +42,7 @@ static int __dllMain (int a __attribute__ ((__unused__)),		      \
+ 									      \
+ static PVOID dll_index;							      \
+ 									      \
+-int _cygwin_dll_entry (HINSTANCE h, DWORD reason, void *ptr)	      \
++int _msys_dll_entry (HINSTANCE h, DWORD reason, void *ptr)	      \
+ {									      \
+   int ret;								      \
+   ret = 1;								      \
+@@ -55,7 +55,7 @@ int _cygwin_dll_entry (HINSTANCE h, DWORD reason, void *ptr)	      \
+       storedReason = reason;						      \
+       storedPtr = ptr;							      \
+       __dynamically_loaded = (ptr == NULL);				      \
+-      dll_index = cygwin_attach_dll (h, &__dllMain);			      \
++      dll_index = msys_attach_dll (h, &__dllMain);			      \
+       if (dll_index == (PVOID) -1)					      \
+ 	ret = 0;							      \
+     }									      \
+@@ -66,7 +66,7 @@ int _cygwin_dll_entry (HINSTANCE h, DWORD reason, void *ptr)	      \
+       ret = Entry (h, reason, ptr);					      \
+       if (ret)								      \
+       {									      \
+-	cygwin_detach_dll (dll_index);					      \
++	msys_detach_dll (dll_index);					      \
+ 	dll_index = (PVOID) -1;						      \
+       }									      \
+     }									      \
+diff --git a/winsup/cygwin/include/cygwin/exit_process.h b/winsup/cygwin/include/cygwin/exit_process.h
+new file mode 100644
+index 0000000..0486a0c
+--- /dev/null
++++ b/winsup/cygwin/include/cygwin/exit_process.h
+@@ -0,0 +1,364 @@
++#ifndef EXIT_PROCESS_H
++#define EXIT_PROCESS_H
++
++/*
++ * This file contains functions to terminate a Win32 process, as gently as
++ * possible.
++ *
++ * If appropriate, we will attempt to emulate a console Ctrl event for the
++ * process. Otherwise we will fall back to terminating the process.
++ *
++ * As we do not want to export this function in the MSYS2 runtime, these
++ * functions are marked as file-local.
++ *
++ * The idea is to inject a thread into the given process that runs either
++ * kernel32!CtrlRoutine() (i.e. the work horse of GenerateConsoleCtrlEvent())
++ * for SIGINT (Ctrl+C) and SIGQUIT (Ctrl+Break), or ExitProcess() for SIGTERM.
++ * This is handled through the console helpers.
++ *
++ * For SIGKILL, we run TerminateProcess() without injecting anything, and this
++ * is also the fall-back when the previous methods are unavailable.
++ *
++ * Note: as kernel32.dll is loaded before any process, the other process and
++ * this process will have ExitProcess() at the same address. The same holds
++ * true for kernel32!CtrlRoutine(), of course, but it is an internal API
++ * function, so we cannot look it up directly. Instead, we launch
++ * getprocaddr.exe to find out and inject the remote thread.
++ *
++ * This function expects the process handle to have the access rights for
++ * CreateRemoteThread(): PROCESS_CREATE_THREAD, PROCESS_QUERY_INFORMATION,
++ * PROCESS_VM_OPERATION, PROCESS_VM_WRITE, and PROCESS_VM_READ.
++ *
++ * The idea for the injected remote thread comes from the Dr Dobb's article "A
++ * Safer Alternative to TerminateProcess()" by Andrew Tucker (July 1, 1999),
++ * http://www.drdobbs.com/a-safer-alternative-to-terminateprocess/184416547.
++ *
++ * The idea to use kernel32!CtrlRoutine for the other signals comes from
++ * SendSignal (https://github.com/AutoSQA/SendSignal/ and
++ * http://stanislavs.org/stopping-command-line-applications-programatically-with-ctrl-c-events-from-net/).
++ */
++
++#include <math.h>
++#include <wchar.h>
++
++#ifndef __INSIDE_CYGWIN__
++/* To help debugging via kill.exe */
++#define small_printf(...) fprintf (stderr, __VA_ARGS__)
++#endif
++
++static BOOL get_wow (HANDLE process, BOOL &is_wow, USHORT &process_arch);
++static int exit_process_tree (HANDLE main_process, int exit_code);
++
++static BOOL
++kill_via_console_helper (HANDLE process, wchar_t *function_name, int exit_code,
++                         DWORD pid)
++{
++  BOOL is_wow;
++  USHORT process_arch;
++  if (!get_wow (process, is_wow, process_arch))
++    {
++      return FALSE;
++    }
++
++  const char *name;
++  switch (process_arch)
++  {
++    case IMAGE_FILE_MACHINE_I386:
++      name = "/usr/libexec/getprocaddr32.exe";
++      break;
++    case IMAGE_FILE_MACHINE_AMD64:
++      name = "/usr/libexec/getprocaddr64.exe";
++      break;
++    /* TODO: provide exes for these */
++    case IMAGE_FILE_MACHINE_ARMNT:
++      name = "/usr/libexec/getprocaddrarm32.exe";
++      break;
++    case IMAGE_FILE_MACHINE_ARM64:
++      name = "/usr/libexec/getprocaddrarm64.exe";
++      break;
++    default:
++      return FALSE; /* what?!? */
++  }
++  wchar_t wbuf[PATH_MAX];
++
++  if (cygwin_conv_path (CCP_POSIX_TO_WIN_W, name, wbuf, PATH_MAX)
++      || GetFileAttributesW (wbuf) == INVALID_FILE_ATTRIBUTES)
++    return FALSE;
++
++  STARTUPINFOW si = {};
++  PROCESS_INFORMATION pi;
++  size_t len = wcslen (wbuf) + 1 /* space */ + wcslen (function_name)
++               + 1 /* space */ + 3 /* exit code */ + 1 /* space */
++               + 10 /* process ID, i.e. DWORD */ + 1 /* NUL */;
++  WCHAR cmd[len + 1];
++  WCHAR title[] = L"cygwin-console-helper";
++  DWORD process_exit;
++
++  swprintf (cmd, len + 1, L"%S %S %d %u", wbuf, function_name, exit_code,
++            pid);
++
++  si.cb = sizeof (si);
++  si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
++  si.wShowWindow = SW_HIDE;
++  si.lpTitle = title;
++  si.hStdInput = si.hStdError = si.hStdOutput = INVALID_HANDLE_VALUE;
++
++  /* Create a new hidden process. */
++  if (!CreateProcessW (NULL, cmd, NULL, NULL, TRUE,
++                       CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, NULL, NULL,
++                       &si, &pi))
++    {
++      return FALSE;
++    }
++  else
++    {
++      /* Wait for the process to complete for 10 seconds */
++      WaitForSingleObject (pi.hProcess, 10000);
++    }
++
++  if (!GetExitCodeProcess (pi.hProcess, &process_exit))
++    process_exit = -1;
++
++  CloseHandle (pi.hThread);
++  CloseHandle (pi.hProcess);
++
++  return process_exit == 0 ? TRUE : FALSE;
++}
++
++static int current_is_wow = -1;
++static int is_32_bit_os = -1;
++
++typedef BOOL (WINAPI * IsWow64Process2_t) (HANDLE, USHORT *, USHORT *);
++static bool wow64process2initialized = false;
++static IsWow64Process2_t pIsWow64Process2 /* = NULL */;
++
++typedef BOOL (WINAPI * GetProcessInformation_t) (HANDLE,
++                                                 PROCESS_INFORMATION_CLASS,
++                                                 LPVOID, DWORD);
++static bool getprocessinfoinitialized = false;
++static GetProcessInformation_t pGetProcessInformation /* = NULL */;
++
++static BOOL
++get_wow (HANDLE process, BOOL &is_wow, USHORT &process_arch)
++{
++  USHORT native_arch = IMAGE_FILE_MACHINE_UNKNOWN;
++  if (!wow64process2initialized)
++    {
++      pIsWow64Process2 = (IsWow64Process2_t)
++              GetProcAddress (GetModuleHandle ("KERNEL32"),
++                              "IsWow64Process2");
++      MemoryBarrier ();
++      wow64process2initialized = true;
++    }
++  if (!pIsWow64Process2)
++    {
++      if (is_32_bit_os == -1)
++        {
++          SYSTEM_INFO info;
++
++          GetNativeSystemInfo (&info);
++          if (info.wProcessorArchitecture == 0)
++            is_32_bit_os = 1;
++          else if (info.wProcessorArchitecture == 9)
++            is_32_bit_os = 0;
++          else
++            is_32_bit_os = -2;
++        }
++
++      if (current_is_wow == -1
++          && !IsWow64Process (GetCurrentProcess (), &current_is_wow))
++        current_is_wow = -2;
++
++      if (is_32_bit_os == -2 || current_is_wow == -2)
++        return FALSE;
++
++      if (!IsWow64Process (process, &is_wow))
++        return FALSE;
++
++      process_arch = is_32_bit_os || is_wow ? IMAGE_FILE_MACHINE_I386 :
++                                      IMAGE_FILE_MACHINE_AMD64;
++      return TRUE;
++    }
++
++  if (!pIsWow64Process2 (process, &process_arch, &native_arch))
++    return FALSE;
++
++  /* The value will be IMAGE_FILE_MACHINE_UNKNOWN if the target process
++   * is not a WOW64 process
++   */
++  if (process_arch == IMAGE_FILE_MACHINE_UNKNOWN)
++    {
++      struct /* _PROCESS_MACHINE_INFORMATION */
++        {
++          /* 0x0000 */ USHORT ProcessMachine;
++          /* 0x0002 */ USHORT Res0;
++          /* 0x0004 */ DWORD MachineAttributes;
++        } /* size: 0x0008 */ process_machine_info;
++
++      is_wow = FALSE;
++      /* However, x86_64 on ARM64 claims not to be WOW64, so we have to
++       * dig harder... */
++      if (!getprocessinfoinitialized)
++        {
++          pGetProcessInformation = (GetProcessInformation_t)
++                  GetProcAddress (GetModuleHandle ("KERNEL32"),
++                                  "GetProcessInformation");
++          MemoryBarrier ();
++          getprocessinfoinitialized = true;
++        }
++      /*#define ProcessMachineTypeInfo 9*/
++      if (pGetProcessInformation &&
++          pGetProcessInformation (process, (PROCESS_INFORMATION_CLASS)9,
++            &process_machine_info, sizeof (process_machine_info)))
++        process_arch = process_machine_info.ProcessMachine;
++      else
++        process_arch = native_arch;
++    }
++  else
++    {
++      is_wow = TRUE;
++    }
++  return TRUE;
++}
++
++/**
++ * Terminates the process corresponding to the process ID
++ *
++ * This way of terminating the processes is not gentle: the process gets
++ * no chance of cleaning up after itself (closing file handles, removing
++ * .lock files, terminating spawned processes (if any), etc).
++ */
++static int
++exit_process (HANDLE process, int exit_code)
++{
++  LPTHREAD_START_ROUTINE address = NULL;
++  DWORD pid = GetProcessId (process), code;
++  int signo = exit_code & 0x7f;
++  switch (signo)
++    {
++    case SIGINT:
++    case SIGQUIT:
++      /* We are not going to kill them but simply say that Ctrl+C
++      is pressed. If the processes want they can exit or else
++      just wait.*/
++      if (kill_via_console_helper (
++              process, L"CtrlRoutine",
++              signo == SIGINT ? CTRL_C_EVENT : CTRL_BREAK_EVENT, pid))
++        return 0;
++      /* fall-through */
++    case SIGTERM:
++      if (kill_via_console_helper (process, L"ExitProcess", exit_code, pid))
++        return 0;
++      break;
++    default:
++      break;
++    }
++
++  return int (TerminateProcess (process, exit_code));
++}
++
++#include <tlhelp32.h>
++#include <unistd.h>
++
++/**
++ * Terminates the process corresponding to the process ID and all of its
++ * directly and indirectly spawned subprocesses using the
++ * TerminateProcess() function.
++ */
++static int
++exit_process_tree (HANDLE main_process, int exit_code)
++{
++  HANDLE snapshot = CreateToolhelp32Snapshot (TH32CS_SNAPPROCESS, 0);
++  PROCESSENTRY32 entry;
++  DWORD pids[16384];
++  int max_len = sizeof (pids) / sizeof (*pids), i, len, ret = 0;
++  DWORD pid = GetProcessId (main_process);
++  int signo = exit_code & 0x7f;
++
++  pids[0] = pid;
++  len = 1;
++
++  /*
++   * Even if Process32First()/Process32Next() seem to traverse the
++   * processes in topological order (i.e. parent processes before
++   * child processes), there is nothing in the Win32 API documentation
++   * suggesting that this is guaranteed.
++   *
++   * Therefore, run through them at least twice and stop when no more
++   * process IDs were added to the list.
++   */
++  for (;;)
++    {
++      memset (&entry, 0, sizeof (entry));
++      entry.dwSize = sizeof (entry);
++
++      if (!Process32First (snapshot, &entry))
++        break;
++
++      int orig_len = len;
++      do
++        {
++          /**
++           * Look for the parent process ID in the list of pids to kill, and if
++           * found, add it to the list.
++           */
++          for (i = len - 1; i >= 0; i--)
++            {
++              if (pids[i] == entry.th32ProcessID)
++                break;
++              if (pids[i] != entry.th32ParentProcessID)
++                continue;
++
++              /* We found a process to kill; is it an MSYS2 process? */
++              pid_t cyg_pid = cygwin_winpid_to_pid (entry.th32ProcessID);
++              if (cyg_pid > -1)
++                {
++                  if (cyg_pid == getpgid (cyg_pid))
++                    kill (cyg_pid, signo);
++                  break;
++                }
++              pids[len++] = entry.th32ProcessID;
++              break;
++            }
++        }
++      while (len < max_len && Process32Next (snapshot, &entry));
++
++      if (orig_len == len || len >= max_len)
++        break;
++    }
++
++  CloseHandle (snapshot);
++
++  for (i = len - 1; i >= 0; i--)
++    {
++      HANDLE process;
++
++      if (!i)
++        process = main_process;
++      else
++        {
++          process = OpenProcess (
++              PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION
++                  | PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ,
++              FALSE, pids[i]);
++          if (!process)
++            process = OpenProcess (
++                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
++                FALSE, pids[i]);
++        }
++      DWORD code;
++
++      if (process
++          && (!GetExitCodeProcess (process, &code) || code == STILL_ACTIVE))
++        {
++          if (!exit_process (process, exit_code))
++            ret = -1;
++        }
++      if (process && process != main_process)
++        CloseHandle (process);
++    }
++
++  return ret;
++}
++
++#endif
+diff --git a/winsup/cygwin/include/cygwin/version.h b/winsup/cygwin/include/cygwin/version.h
+index 9e17254..bdfe8a5 100644
+--- a/winsup/cygwin/include/cygwin/version.h
++++ b/winsup/cygwin/include/cygwin/version.h
+@@ -510,7 +510,11 @@ details. */
+    names include the CYGWIN_VERSION_SHARED_DATA version as well as this
+    identifier. */
+ 
++#ifdef __MSYS__
++#define CYGWIN_VERSION_DLL_IDENTIFIER	"msys-2.0"
++#else
+ #define CYGWIN_VERSION_DLL_IDENTIFIER	"cygwin1"
++#endif
+ 
+ /* The Cygwin mount table interface in the Win32 registry also has a version
+    number associated with it in case that is changed in a non-backwards
+@@ -526,7 +530,11 @@ details. */
+ 
+ /* Identifiers used in the Win32 registry. */
+ 
++#ifdef __MSYS__
++#define CYGWIN_INFO_CYGWIN_REGISTRY_NAME "MSYS"
++#else
+ #define CYGWIN_INFO_CYGWIN_REGISTRY_NAME "Cygwin"
++#endif
+ #define CYGWIN_INFO_INSTALLATIONS_NAME   "Installations"
+ 
+ /* The default cygdrive prefix. */
+diff --git a/winsup/cygwin/include/sys/cygwin.h b/winsup/cygwin/include/sys/cygwin.h
+index f5c90fe..0e11a9b 100644
+--- a/winsup/cygwin/include/sys/cygwin.h
++++ b/winsup/cygwin/include/sys/cygwin.h
+@@ -60,6 +60,12 @@ extern ssize_t cygwin_conv_path_list (cygwin_conv_path_t what, const void *from,
+    to one of the above values, or to ENOMEM if malloc fails. */
+ extern void *cygwin_create_path (cygwin_conv_path_t what, const void *from);
+ 
++extern char * arg_heuristic_with_exclusions (char const * const arg,
++					     char const * exclusions,
++					     size_t exclusions_count);
++
++extern char * arg_heuristic (char const * const);
++
+ extern pid_t cygwin_winpid_to_pid (int);
+ extern int cygwin_posix_path_list_p (const char *);
+ extern void cygwin_split_path (const char *, char *, char *);
+diff --git a/winsup/cygwin/include/sys/utsname.h b/winsup/cygwin/include/sys/utsname.h
+index d6b3be9..730cb73 100644
+--- a/winsup/cygwin/include/sys/utsname.h
++++ b/winsup/cygwin/include/sys/utsname.h
+@@ -17,7 +17,7 @@ extern "C" {
+ 
+ struct utsname
+ {
+-  char sysname[_UTSNAME_LENGTH];
++  char sysname[_UTSNAME_LENGTH + 1];
+   char nodename[_UTSNAME_LENGTH];
+   char release[_UTSNAME_LENGTH];
+   char version[_UTSNAME_LENGTH];
+diff --git a/winsup/cygwin/lib/_cygwin_crt0_common.cc b/winsup/cygwin/lib/_cygwin_crt0_common.cc
+index d356a50..801b6f9 100644
+--- a/winsup/cygwin/lib/_cygwin_crt0_common.cc
++++ b/winsup/cygwin/lib/_cygwin_crt0_common.cc
+@@ -73,7 +73,11 @@ struct per_process_cxx_malloc __cygwin_cxx_malloc =
+    and then jump to the dll.  */
+ 
+ int
++#ifdef __MSYS__
++_msys_crt0_common (MainFunc f, per_process *u)
++#else
+ _cygwin_crt0_common (MainFunc f, per_process *u)
++#endif
+ {
+   per_process *newu = (per_process *) cygwin_internal (CW_USER_DATA);
+   bool uwasnull;
+diff --git a/winsup/cygwin/lib/crt0.h b/winsup/cygwin/lib/crt0.h
+index e599b44..e817500 100644
+--- a/winsup/cygwin/lib/crt0.h
++++ b/winsup/cygwin/lib/crt0.h
+@@ -13,7 +13,11 @@ extern "C" {
+ #include "winlean.h"
+ struct per_process;
+ typedef int (*MainFunc) (int argc, char *argv[], char **env);
++#ifdef __MSYS__
++int _msys_crt0_common (MainFunc, struct per_process *);
++#else
+ int _cygwin_crt0_common (MainFunc, struct per_process *);
++#endif
+ PVOID dll_dllcrt0 (HMODULE, struct per_process *);
+ 
+ #ifdef __cplusplus
+diff --git a/winsup/cygwin/lib/cygwin_attach_dll.c b/winsup/cygwin/lib/cygwin_attach_dll.c
+index 866bfd8..82679c4 100644
+--- a/winsup/cygwin/lib/cygwin_attach_dll.c
++++ b/winsup/cygwin/lib/cygwin_attach_dll.c
+@@ -15,10 +15,18 @@ details. */
+ 
+ /* for a loaded dll */
+ PVOID
++#ifdef __MSYS__
++msys_attach_dll (HMODULE h, MainFunc f)
++#else
+ cygwin_attach_dll (HMODULE h, MainFunc f)
++#endif
+ {
+   static struct per_process u;
++#ifdef __MSYS__
++  (void) _msys_crt0_common (f, &u);
++#else
+   (void) _cygwin_crt0_common (f, &u);
++#endif
+ 
+   /* jump into the dll. */
+   return dll_dllcrt0 (h, &u);
+diff --git a/winsup/cygwin/lib/cygwin_crt0.c b/winsup/cygwin/lib/cygwin_crt0.c
+index 7020a63..396447e 100644
+--- a/winsup/cygwin/lib/cygwin_crt0.c
++++ b/winsup/cygwin/lib/cygwin_crt0.c
+@@ -14,8 +14,16 @@ extern void _dll_crt0 ()
+ 
+ /* for main module */
+ void
++#ifdef __MSYS__
++msys_crt0 (MainFunc f)
++#else
+ cygwin_crt0 (MainFunc f)
++#endif
+ {
++#ifdef __MSYS__
++  _msys_crt0_common (f, NULL);
++#else
+   _cygwin_crt0_common (f, NULL);
++#endif
+   _dll_crt0 ();	/* Jump into the dll, never to return */
+ }
+diff --git a/winsup/cygwin/local_includes/cygserver_setpwd.h b/winsup/cygwin/local_includes/cygserver_setpwd.h
+index fc1576b..b297511 100644
+--- a/winsup/cygwin/local_includes/cygserver_setpwd.h
++++ b/winsup/cygwin/local_includes/cygserver_setpwd.h
+@@ -12,7 +12,11 @@ details. */
+ #include <sys/types.h>
+ #include "cygserver.h"
+ 
++#ifdef __MSYS__
++#define CYGWIN_LSA_KEY_PREFIX	L"L$MSYS_"
++#else
+ #define CYGWIN_LSA_KEY_PREFIX	L"L$CYGWIN_"
++#endif
+ 
+ #ifndef __INSIDE_CYGWIN__
+ class transport_layer_base;
+diff --git a/winsup/cygwin/local_includes/environ.h b/winsup/cygwin/local_includes/environ.h
+index 86e64a7..fd6ca46 100644
+--- a/winsup/cygwin/local_includes/environ.h
++++ b/winsup/cygwin/local_includes/environ.h
+@@ -21,7 +21,7 @@ struct win_env
+     char *native;
+     ssize_t (*toposix) (const void *, void *, size_t);
+     ssize_t (*towin32) (const void *, void *, size_t);
+-    bool immediate;
++    bool immediate, skip_if_empty;
+     void add_cache (const char *in_posix, const char *in_native = NULL);
+     const char * get_native () const {return native ? native + namelen : NULL;}
+     const char * get_posix () const {return posix ? posix : NULL;}
+@@ -34,7 +34,7 @@ win_env *getwinenv (const char *name, const char *posix = NULL, win_env * = NULL
+ char *getwinenveq (const char *name, size_t len, int);
+ 
+ char **build_env (const char * const *envp, PWCHAR &envblock,
+-			  int &envc, bool need_envblock, HANDLE new_token);
++			  int &envc, bool need_envblock, HANDLE new_token, bool keep_posix);
+ 
+ char **win32env_to_cygenv (PWCHAR rawenv, bool posify);
+ 
+diff --git a/winsup/cygwin/local_includes/miscfuncs.h b/winsup/cygwin/local_includes/miscfuncs.h
+index fd10e40..1f2627f 100644
+--- a/winsup/cygwin/local_includes/miscfuncs.h
++++ b/winsup/cygwin/local_includes/miscfuncs.h
+@@ -84,6 +84,8 @@ void backslashify (const char *, char *, bool);
+ void slashify (const char *, char *, bool);
+ #define isslash(c) ((c) == '/')
+ 
++size_t string_split_delimited (char * string, char delimiter);
++
+ extern void transform_chars (PWCHAR, PWCHAR);
+ extern inline void
+ transform_chars (PUNICODE_STRING upath, USHORT start_idx)
+diff --git a/winsup/cygwin/local_includes/mount.h b/winsup/cygwin/local_includes/mount.h
+index 163b475..15e9a34 100644
+--- a/winsup/cygwin/local_includes/mount.h
++++ b/winsup/cygwin/local_includes/mount.h
+@@ -173,7 +173,6 @@ class mount_info
+   mount_item mount[MAX_MOUNTS];
+ 
+   static bool got_usr_bin;
+-  static bool got_usr_lib;
+   static int root_idx;
+ 
+   /* cygdrive_prefix is used as the root of the path automatically
+@@ -185,6 +184,8 @@ class mount_info
+  private:
+   int posix_sorted[MAX_MOUNTS];
+   int native_sorted[MAX_MOUNTS];
++  int longest_posix_sorted[MAX_MOUNTS];
++  int shortest_native_sorted[MAX_MOUNTS];
+ 
+  public:
+   void init (bool);
+diff --git a/winsup/cygwin/local_includes/pinfo.h b/winsup/cygwin/local_includes/pinfo.h
+index 6f817de..947873a 100644
+--- a/winsup/cygwin/local_includes/pinfo.h
++++ b/winsup/cygwin/local_includes/pinfo.h
+@@ -203,7 +203,7 @@ public:
+   class cygthread *wait_thread;
+ 
+   void init (pid_t, DWORD, HANDLE);
+-  pinfo (_pinfo *x = NULL)
++  explicit pinfo (_pinfo *x = NULL)
+   : pinfo_minimal (), destroy (false), winpid_hdl (NULL), procinfo (x),
+     waiter_ready (false), wait_thread (NULL) {}
+   pinfo (pid_t n, DWORD flag = 0)
+@@ -227,10 +227,7 @@ public:
+   void maybe_set_exit_code_from_windows ();
+   void set_exit_code (DWORD n);
+   _pinfo *operator -> () const {return procinfo;}
+-  int operator == (pinfo *x) const {return x->procinfo == procinfo;}
+-  int operator == (pinfo &x) const {return x.procinfo == procinfo;}
+-  int operator == (_pinfo *x) const {return x == procinfo;}
+-  int operator == (void *x) const {return procinfo == x;}
++  bool operator == (const pinfo &x) const {return x.procinfo == procinfo;}
+   _pinfo *operator * () const {return procinfo;}
+   operator _pinfo * () const {return procinfo;}
+   int operator !() const {return !procinfo;}
+diff --git a/winsup/cygwin/local_includes/winf.h b/winsup/cygwin/local_includes/winf.h
+index b586934..bc53cd1 100644
+--- a/winsup/cygwin/local_includes/winf.h
++++ b/winsup/cygwin/local_includes/winf.h
+@@ -56,6 +56,10 @@ class av
+ 	calloced = 1;
+       }
+   }
++  void replace (int i, const char *arg)
++  {
++    argv[i] = cstrdup1 (arg);
++  }
+   void dup_all ()
+   {
+     for (int i = calloced; i < argc; i++)
+diff --git a/winsup/cygwin/miscfuncs.cc b/winsup/cygwin/miscfuncs.cc
+index 31080d0..f3bfba0 100644
+--- a/winsup/cygwin/miscfuncs.cc
++++ b/winsup/cygwin/miscfuncs.cc
+@@ -424,6 +424,26 @@ NT_readline::gets ()
+     }
+ }
+ 
++/* Searches through string for delimiter replacing each instance with '\0'
++   and returning the number of such delimited substrings. This function
++   Will return 0 for the NULL string and at least 1 otherwise. */
++
++size_t
++string_split_delimited (char * string, char delimiter)
++{
++  if ( string == NULL )
++      return 0;
++  size_t count = 1;
++  string = strchr ( string, delimiter );
++  while (string)
++    {
++      *string = '\0';
++      ++count;
++      string = strchr ( string + 1, delimiter );
++    }
++  return count;
++}
++
+ /* Signal the thread name to any attached debugger
+ 
+    (See "How to: Set a Thread Name in Native Code"
+diff --git a/winsup/cygwin/mm/cygheap.cc b/winsup/cygwin/mm/cygheap.cc
+index 1c9b803..4a60995 100644
+--- a/winsup/cygwin/mm/cygheap.cc
++++ b/winsup/cygwin/mm/cygheap.cc
+@@ -220,14 +220,22 @@ init_cygheap::init_installation_root ()
+ 
+   /* Strip off last path component ("\\cygwin1.dll") */
+   PWCHAR w = wcsrchr (installation_root_buf, L'\\');
++#ifdef __MSYS__
++  /* Back two folders to get root as we have all stuff in usr subfolder */
++  for (int i=1; i >=0; --i)
++  {
++#endif
+   if (w)
+     {
+       *w = L'\0';
+       w = wcsrchr (installation_root_buf, L'\\');
+     }
+   if (!w)
+-    api_fatal ("Can't initialize Cygwin installation root dir.\n"
++    api_fatal ("Can't initialize MSYS2 installation root dir.\n"
+ 	       "Invalid DLL path");
++#ifdef __MSYS__
++  }
++#endif
+ 
+   /* Copy result into installation_dir before stripping off "bin" dir and
+      revert to Win32 path.  This path is added to the Windows environment
+@@ -252,6 +260,7 @@ init_cygheap::init_installation_root ()
+   RtlInitUnicodeString (&installation_root, installation_root_buf);
+   RtlInitUnicodeString (&installation_dir, installation_dir_buf);
+ 
++#ifndef __MSYS__
+   for (int i = 1; i >= 0; --i)
+     {
+       reg_key r (i, KEY_WRITE, _WIDE (CYGWIN_INFO_INSTALLATIONS_NAME),
+@@ -260,6 +269,7 @@ init_cygheap::init_installation_root ()
+ 				    installation_root_buf)))
+ 	break;
+     }
++#endif
+ }
+ 
+ /* Initialize bucket_val.  The value is the max size of a block
+diff --git a/winsup/cygwin/mm/malloc.cc b/winsup/cygwin/mm/malloc.cc
+index 8a1fc25..d32b3ba 100644
+--- a/winsup/cygwin/mm/malloc.cc
++++ b/winsup/cygwin/mm/malloc.cc
+@@ -3992,7 +3992,9 @@ static void add_segment(mstate m, char* tbase, size_t tsize, flag_t mmapped) {
+   msegmentptr ss = (msegmentptr)(chunk2mem(sp));
+   mchunkptr tnext = chunk_plus_offset(sp, ssize);
+   mchunkptr p = tnext;
++#if DEBUG
+   int nfences = 0;
++#endif
+ 
+   /* reset top to new space */
+   init_top(m, (mchunkptr)tbase, tsize - TOP_FOOT_SIZE);
+@@ -4010,7 +4012,9 @@ static void add_segment(mstate m, char* tbase, size_t tsize, flag_t mmapped) {
+   for (;;) {
+     mchunkptr nextp = chunk_plus_offset(p, SIZE_T_SIZE);
+     p->head = FENCEPOST_HEAD;
++#if DEBUG
+     ++nfences;
++#endif
+     if ((char*)(&(nextp->head)) < old_end)
+       p = nextp;
+     else
+diff --git a/winsup/cygwin/mount.cc b/winsup/cygwin/mount.cc
+index 1cfee5c..ff02793 100644
+--- a/winsup/cygwin/mount.cc
++++ b/winsup/cygwin/mount.cc
+@@ -42,7 +42,6 @@ details. */
+   (path_prefix_p (proc, (path), proc_len, false))
+ 
+ bool NO_COPY mount_info::got_usr_bin;
+-bool NO_COPY mount_info::got_usr_lib;
+ int NO_COPY mount_info::root_idx = -1;
+ 
+ /* is_native_path: Return non-zero if PATH starts with \??\[a-zA-Z] or
+@@ -395,7 +394,6 @@ fs_info::update (PUNICODE_STRING upath, HANDLE in_vol)
+ #define MINIMAL_WIN_NTFS_FLAGS (FILE_CASE_SENSITIVE_SEARCH \
+ 				| FILE_CASE_PRESERVED_NAMES \
+ 				| FILE_UNICODE_ON_DISK \
+-				| FILE_PERSISTENT_ACLS \
+ 				| FILE_FILE_COMPRESSION \
+ 				| FILE_VOLUME_QUOTAS \
+ 				| FILE_SUPPORTS_SPARSE_FILES \
+@@ -552,13 +550,13 @@ mount_info::create_root_entry (const PWCHAR root)
+   sys_wcstombs (native_root, PATH_MAX, root);
+   assert (*native_root != '\0');
+   if (add_item (native_root, "/",
+-		MOUNT_SYSTEM | MOUNT_IMMUTABLE | MOUNT_AUTOMATIC)
++		MOUNT_SYSTEM | MOUNT_IMMUTABLE | MOUNT_AUTOMATIC | MOUNT_NOACL)
+       < 0)
+     api_fatal ("add_item (\"%s\", \"/\", ...) failed, errno %d", native_root, errno);
+   /* Create a default cygdrive entry.  Note that this is a user entry.
+      This allows to override it with mount, unless the sysadmin created
+      a cygdrive entry in /etc/fstab. */
+-  cygdrive_flags = MOUNT_NOPOSIX | MOUNT_CYGDRIVE;
++  cygdrive_flags = MOUNT_NOPOSIX | MOUNT_CYGDRIVE | MOUNT_NOACL;
+   strcpy (cygdrive, CYGWIN_INFO_CYGDRIVE_DEFAULT_PREFIX "/");
+   cygdrive_len = strlen (cygdrive);
+ }
+@@ -578,22 +576,14 @@ mount_info::init (bool user_init)
+   pathend = wcpcpy (pathend, L"\\etc\\fstab");
+   from_fstab (user_init, path, pathend);
+ 
+-  if (!user_init && (!got_usr_bin || !got_usr_lib))
++  if (!user_init && !got_usr_bin)
+     {
+       char native[PATH_MAX];
+       if (root_idx < 0)
+-	api_fatal ("root_idx %d, user_shared magic %y, nmounts %d", root_idx, user_shared->version, nmounts);
++        api_fatal ("root_idx %d, user_shared magic %y, nmounts %d", root_idx, user_shared->version, nmounts);
+       char *p = stpcpy (native, mount[root_idx].native_path);
+-      if (!got_usr_bin)
+-      {
+-	stpcpy (p, "\\bin");
+-	add_item (native, "/usr/bin", MOUNT_SYSTEM | MOUNT_AUTOMATIC);
+-      }
+-      if (!got_usr_lib)
+-      {
+-	stpcpy (p, "\\lib");
+-	add_item (native, "/usr/lib", MOUNT_SYSTEM | MOUNT_AUTOMATIC);
+-      }
++      stpcpy (p, "\\usr\\bin");
++      add_item (native, "/bin", MOUNT_SYSTEM | MOUNT_AUTOMATIC | MOUNT_NOACL);
+     }
+ }
+ 
+@@ -674,6 +664,7 @@ mount_info::conv_to_win32_path (const char *src_path, char *dst, device& dev,
+   /* See if this is a cygwin "device" */
+   if (win32_device_name (src_path, dst, dev))
+     {
++      debug_printf ("win32_device_name (%s)", src_path);
+       *flags = 0;
+       rc = 0;
+       goto out_no_chroot_check;
+@@ -711,6 +702,7 @@ mount_info::conv_to_win32_path (const char *src_path, char *dst, device& dev,
+     }
+   if (isproc (src_path))
+     {
++      debug_printf ("isproc (%s)", src_path);
+       dev = *proc_dev;
+       dev = fhandler_proc::get_proc_fhandler (src_path);
+       if (dev == FH_NADA)
+@@ -732,6 +724,7 @@ mount_info::conv_to_win32_path (const char *src_path, char *dst, device& dev,
+      off the prefix and transform it into an MS-DOS path. */
+   else if (iscygdrive (src_path))
+     {
++      debug_printf ("iscygdrive (%s) mount_table->cygdrive %s", src_path, mount_table->cygdrive);
+       int n = mount_table->cygdrive_len - 1;
+       int unit;
+ 
+@@ -743,11 +736,15 @@ mount_info::conv_to_win32_path (const char *src_path, char *dst, device& dev,
+ 	}
+       else if (cygdrive_win32_path (src_path, dst, unit))
+ 	{
++	  debug_printf ("cygdrive_win32_path (%s)", src_path);
+ 	  *flags = cygdrive_flags;
+ 	  goto out;
+ 	}
+       else if (mount_table->cygdrive_len > 1)
+-	return ENOENT;
++      {
++		debug_printf ("mount_table->cygdrive_len > 1 (%s)", src_path);
++		return ENOENT;
++      }
+     }
+ 
+   int chroot_pathlen;
+@@ -758,7 +755,9 @@ mount_info::conv_to_win32_path (const char *src_path, char *dst, device& dev,
+       const char *path;
+       int len;
+ 
+-      mi = mount + posix_sorted[i];
++      mi = mount + shortest_native_sorted[i];
++      debug_printf (" mount[%d] .. checking %s -> %s ", i, mi->posix_path, mi->native_path);
++
+       if (!cygheap->root.exists ()
+ 	  || (mi->posix_pathlen == 1 && mi->posix_path[0] == '/'))
+ 	{
+@@ -998,7 +997,8 @@ mount_info::conv_to_posix_path (const char *src_path, char *posix_path,
+   int pathbuflen = tail - pathbuf;
+   for (int i = 0; i < nmounts; ++i)
+     {
+-      mount_item &mi = mount[native_sorted[i]];
++      mount_item &mi = mount[longest_posix_sorted[i]];
++      debug_printf (" mount[%d] .. checking %s -> %s ", i, mi.posix_path, mi.native_path);
+       if (!path_prefix_p (mi.native_path, pathbuf, mi.native_pathlen,
+ 			  mi.flags & MOUNT_NOPOSIX))
+ 	continue;
+@@ -1018,6 +1018,9 @@ mount_info::conv_to_posix_path (const char *src_path, char *posix_path,
+ 	nextchar = 1;
+ 
+       int addslash = nextchar > 0 ? 1 : 0;
++      /* avoid appending a slash if the result already has a trailing slash */
++      if (append_slash && mi.posix_pathlen && mi.posix_path[mi.posix_pathlen-1] == '/')
++	append_slash = addslash = 0;
+       if ((mi.posix_pathlen + (pathbuflen - mi.native_pathlen) + addslash) >= NT_MAX_PATH)
+ 	return ENAMETOOLONG;
+       strcpy (posix_path, mi.posix_path);
+@@ -1211,8 +1214,17 @@ mount_info::from_fstab_line (char *line, bool user)
+   if (!*c)
+     return true;
+   cend = find_ws (c);
+-  *cend = '\0';
+   posix_path = conv_fstab_spaces (c);
++  if (!*cend)
++   {
++     unsigned mount_flags = MOUNT_SYSTEM | MOUNT_NOPOSIX | MOUNT_NOACL;
++
++     int res = mount_table->add_item (native_path, posix_path, mount_flags);
++     if (res && get_errno () == EMFILE)
++       return false;
++     return true;
++   }
++  *cend = '\0';
+   /* Third field: FS type. */
+   c = skip_ws (cend + 1);
+   if (!*c)
+@@ -1441,16 +1453,145 @@ sort_by_native_name (const void *a, const void *b)
+   return res;
+ }
+ 
++/* sort_by_longest_posix_name: qsort callback to sort the mount entries.
++   Sort user mounts ahead of system mounts to the same POSIX path. */
++/* FIXME: should the user should be able to choose whether to
++   prefer user or system mounts??? */
++static int
++sort_by_longest_posix_name (const void *a, const void *b)
++{
++  mount_item *ap = mounts_for_sort + (*((int*) a));
++  mount_item *bp = mounts_for_sort + (*((int*) b));
++
++  /* Base weighting on the conversion that would give the longest
++     posix path. */
++  ssize_t alen = (ssize_t) strlen (ap->posix_path) - (ssize_t) strlen (ap->native_path);
++  ssize_t blen = (ssize_t) strlen (bp->posix_path) - (ssize_t) strlen (bp->native_path);
++
++  int res = blen - alen;
++
++  if (res)
++    return res;		/* Path lengths differed */
++
++  /* The two paths were the same length, so just determine normal
++     lexical sorted order. */
++  res = strcmp (ap->posix_path, bp->posix_path);
++
++  if (res == 0)
++   {
++     /* need to select between user and system mount to same POSIX path */
++     if (!(bp->flags & MOUNT_SYSTEM))	/* user mount */
++      return 1;
++     else
++      return -1;
++   }
++
++  return res;
++}
++
++/* sort_by_shortest_native_name: qsort callback to sort the mount entries.
++   Sort user mounts ahead of system mounts to the same POSIX path. */
++/* FIXME: should the user should be able to choose whether to
++   prefer user or system mounts??? */
++static int
++sort_by_shortest_native_name (const void *a, const void *b)
++{
++  mount_item *ap = mounts_for_sort + (*((int*) a));
++  mount_item *bp = mounts_for_sort + (*((int*) b));
++
++  /* Base weighting on the conversion that would give the shortest
++     native path. */
++  ssize_t alen = (ssize_t) strlen (ap->native_path);
++  ssize_t blen = (ssize_t) strlen (bp->native_path);
++
++  int res = alen - blen;
++
++  if (res)
++    return res;		/* Path lengths differed */
++
++  /* The two paths were the same length, so just determine normal
++     lexical sorted order. */
++  res = strcmp (ap->native_path, bp->native_path);
++
++  if (res == 0)
++   {
++     /* need to select between user and system mount to same POSIX path */
++     if (!(bp->flags & MOUNT_SYSTEM))	/* user mount */
++      return 1;
++     else
++      return -1;
++   }
++
++  return res;
++}
++
++static int
++sort_posix_subdirs_before_parents (const void *a, const void *b)
++{
++    mount_item *ap = mounts_for_sort + (*((int*) a));
++    mount_item *bp = mounts_for_sort + (*((int*) b));
++
++    if (ap->posix_pathlen > bp->posix_pathlen)
++    {
++        if (!memcmp (bp->posix_path, ap->posix_path, bp->posix_pathlen))
++        {
++            // bp is a subdir of ap (bp must be moved in-front)
++            return -1;
++        }
++    }
++    else if (ap->posix_pathlen < bp->posix_pathlen)
++    {
++        if (!memcmp (ap->posix_path, bp->posix_path, ap->posix_pathlen))
++        {
++            // ap is a subdir of bp (good as we are)
++            return 1;
++        }
++    }
++    return 0;
++}
++
++#define DISABLE_NEW_STUFF 0
++#define ONLY_USE_NEW_STUFF 1
++
+ void
+ mount_info::sort ()
+ {
+   for (int i = 0; i < nmounts; i++)
+-    native_sorted[i] = posix_sorted[i] = i;
++    native_sorted[i] = posix_sorted[i] = shortest_native_sorted[i] = longest_posix_sorted[i] = i;
+   /* Sort them into reverse length order, otherwise we won't
+      be able to look for /foo in /.  */
+   mounts_for_sort = mount;	/* ouch. */
+   qsort (posix_sorted, nmounts, sizeof (posix_sorted[0]), sort_by_posix_name);
+   qsort (native_sorted, nmounts, sizeof (native_sorted[0]), sort_by_native_name);
++  qsort (longest_posix_sorted, nmounts, sizeof (longest_posix_sorted[0]), sort_by_longest_posix_name);
++  qsort (shortest_native_sorted, nmounts, sizeof (shortest_native_sorted[0]), sort_by_shortest_native_name);
++  qsort (shortest_native_sorted, nmounts, sizeof (shortest_native_sorted[0]), sort_posix_subdirs_before_parents);
++  /* Disabling my new crap. */
++  #if DISABLE_NEW_STUFF
++  for (int i = 0; i < nmounts; i++)
++  {
++      longest_posix_sorted[i] = native_sorted[i];
++      shortest_native_sorted[i] = posix_sorted[i];
++  }
++  #else
++  #if ONLY_USE_NEW_STUFF
++  for (int i = 0; i < nmounts; i++)
++  {
++      native_sorted[i] = longest_posix_sorted[i];
++      posix_sorted[i] = shortest_native_sorted[i];
++  }
++  #endif
++  #endif
++  for (int i = 0; i < nmounts; i++)
++  {
++      mount_item *mi = mount + shortest_native_sorted[i];
++      debug_printf ("shortest_native_sorted (subdirs before parents)[%d] %12s       %12s", i, mi->native_path, mi->posix_path);
++  }
++  for (int i = 0; i < nmounts; i++)
++  {
++      mount_item *mi = mount + longest_posix_sorted[i];
++      debug_printf ("longest_posix_sorted[%d] %12s       %12s", i, mi->native_path, mi->posix_path);
++  }
+ }
+ 
+ /* Add an entry to the mount table.
+@@ -1541,12 +1682,9 @@ mount_info::add_item (const char *native, const char *posix,
+   if (i == nmounts)
+     nmounts++;
+ 
+-  if (strcmp (posixtmp, "/usr/bin") == 0)
++  if (strcmp (posixtmp, "/bin") == 0)
+     got_usr_bin = true;
+ 
+-  if (strcmp (posixtmp, "/usr/lib") == 0)
+-    got_usr_lib = true;
+-
+   if (posixtmp[0] == '/' && posixtmp[1] == '\0' && !(mountflags & MOUNT_CYGDRIVE))
+     root_idx = i;
+ 
+diff --git a/winsup/cygwin/msys2_path_conv.cc b/winsup/cygwin/msys2_path_conv.cc
+new file mode 100644
+index 0000000..0dc086a
+--- /dev/null
++++ b/winsup/cygwin/msys2_path_conv.cc
+@@ -0,0 +1,709 @@
++/*
++  The MSYS2 Path conversion source code is licensed under:
++  
++  CC0 1.0 Universal
++  
++  Official translations of this legal tool are available
++  
++  CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
++  LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
++  ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
++  INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
++  REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
++  PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
++  THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
++  HEREUNDER.
++  
++  Statement of Purpose
++  
++  The laws of most jurisdictions throughout the world automatically
++  confer exclusive Copyright and Related Rights (defined below) upon the
++  creator and subsequent owner(s) (each and all, an "owner") of an
++  original work of authorship and/or a database (each, a "Work").
++  
++  Certain owners wish to permanently relinquish those rights to a Work
++  for the purpose of contributing to a commons of creative, cultural and
++  scientific works ("Commons") that the public can reliably and without
++  fear of later claims of infringement build upon, modify, incorporate
++  in other works, reuse and redistribute as freely as possible in any
++  form whatsoever and for any purposes, including without limitation
++  commercial purposes. These owners may contribute to the Commons to
++  promote the ideal of a free culture and the further production of
++  creative, cultural and scientific works, or to gain reputation or
++  greater distribution for their Work in part through the use and
++  efforts of others.
++  
++  For these and/or other purposes and motivations, and without any
++  expectation of additional consideration or compensation, the person
++  associating CC0 with a Work (the "Affirmer"), to the extent that he or
++  she is an owner of Copyright and Related Rights in the Work,
++  voluntarily elects to apply CC0 to the Work and publicly distribute
++  the Work under its terms, with knowledge of his or her Copyright and
++  Related Rights in the Work and the meaning and intended legal effect
++  of CC0 on those rights.
++  
++  1. Copyright and Related Rights. A Work made available under CC0 may
++  be protected by copyright and related or neighboring rights
++  ("Copyright and Related Rights"). Copyright and Related Rights
++  include, but are not limited to, the following:
++  
++  the right to reproduce, adapt, distribute, perform, display,
++  communicate, and translate a Work;
++  moral rights retained by the original author(s) and/or performer(s);
++  publicity and privacy rights pertaining to a person's image or
++  likeness depicted in a Work;
++  rights protecting against unfair competition in regards to a Work,
++  subject to the limitations in paragraph 4(a), below;
++  rights protecting the extraction, dissemination, use and reuse of data
++  in a Work;
++  database rights (such as those arising under Directive 96/9/EC of the
++  European Parliament and of the Council of 11 March 1996 on the legal
++  protection of databases, and under any national implementation
++  thereof, including any amended or successor version of such
++  directive); and
++  other similar, equivalent or corresponding rights throughout the world
++  based on applicable law or treaty, and any national implementations
++  thereof.
++  
++  2. Waiver. To the greatest extent permitted by, but not in
++  contravention of, applicable law, Affirmer hereby overtly, fully,
++  permanently, irrevocably and unconditionally waives, abandons, and
++  surrenders all of Affirmer's Copyright and Related Rights and
++  associated claims and causes of action, whether now known or unknown
++  (including existing as well as future claims and causes of action), in
++  the Work (i) in all territories worldwide, (ii) for the maximum
++  duration provided by applicable law or treaty (including future time
++  extensions), (iii) in any current or future medium and for any number
++  of copies, and (iv) for any purpose whatsoever, including without
++  limitation commercial, advertising or promotional purposes (the
++  "Waiver"). Affirmer makes the Waiver for the benefit of each member of
++  the public at large and to the detriment of Affirmer's heirs and
++  successors, fully intending that such Waiver shall not be subject to
++  revocation, rescission, cancellation, termination, or any other legal
++  or equitable action to disrupt the quiet enjoyment of the Work by the
++  public as contemplated by Affirmer's express Statement of Purpose.
++  
++  3. Public License Fallback. Should any part of the Waiver for any
++  reason be judged legally invalid or ineffective under applicable law,
++  then the Waiver shall be preserved to the maximum extent permitted
++  taking into account Affirmer's express Statement of Purpose. In
++  addition, to the extent the Waiver is so judged Affirmer hereby grants
++  to each affected person a royalty-free, non transferable, non
++  sublicensable, non exclusive, irrevocable and unconditional license to
++  exercise Affirmer's Copyright and Related Rights in the Work (i) in
++  all territories worldwide, (ii) for the maximum duration provided by
++  applicable law or treaty (including future time extensions), (iii) in
++  any current or future medium and for any number of copies, and (iv)
++  for any purpose whatsoever, including without limitation commercial,
++  advertising or promotional purposes (the "License"). The License shall
++  be deemed effective as of the date CC0 was applied by Affirmer to the
++  Work. Should any part of the License for any reason be judged legally
++  invalid or ineffective under applicable law, such partial invalidity
++  or ineffectiveness shall not invalidate the remainder of the License,
++  and in such case Affirmer hereby affirms that he or she will not (i)
++  exercise any of his or her remaining Copyright and Related Rights in
++  the Work or (ii) assert any associated claims and causes of action
++  with respect to the Work, in either case contrary to Affirmer's
++  express Statement of Purpose.
++  
++  4. Limitations and Disclaimers.
++  
++  No trademark or patent rights held by Affirmer are waived, abandoned,
++  surrendered, licensed or otherwise affected by this document.
++  Affirmer offers the Work as-is and makes no representations or
++  warranties of any kind concerning the Work, express, implied,
++  statutory or otherwise, including without limitation warranties of
++  title, merchantability, fitness for a particular purpose, non
++  infringement, or the absence of latent or other defects, accuracy, or
++  the present or absence of errors, whether or not discoverable, all to
++  the greatest extent permissible under applicable law.
++  Affirmer disclaims responsibility for clearing rights of other persons
++  that may apply to the Work or any use thereof, including without
++  limitation any person's Copyright and Related Rights in the Work.
++  Further, Affirmer disclaims responsibility for obtaining any necessary
++  consents, permissions or other rights required for any use of the
++  Work.
++  Affirmer understands and acknowledges that Creative Commons is not a
++  party to this document and has no duty or obligation with respect to
++  this CC0 or use of the Work.
++
++  Contributions thanks to:
++    niXman <i.nixman@autistici.org>
++    Ely Arzhannikov <iarzhannikov@gmail.com>
++    Alexey Pavlov <alexpux@gmail.com>
++    Ray Donnelly <mingw.android@gmail.com>
++    Johannes Schindelin <johannes.schindelin@gmx.de>
++  
++*/
++
++#include "winsup.h"
++#include "miscfuncs.h"
++#include <ctype.h>
++#include <winioctl.h>
++#include <shlobj.h>
++#include <sys/param.h>
++#include <sys/cygwin.h>
++#include "cygerrno.h"
++#include "security.h"
++#include "path.h"
++#include "fhandler.h"
++#include "dtable.h"
++#include "cygheap.h"
++#include "shared_info.h"
++#include "cygtls.h"
++#include "tls_pbuf.h"
++#include "environ.h"
++#include <assert.h>
++#include <ntdll.h>
++#include <wchar.h>
++#include <wctype.h>
++
++#include "msys2_path_conv.h"
++
++typedef enum PATH_TYPE_E {
++    NONE = 0,
++    SIMPLE_WINDOWS_PATH,
++    ESCAPE_WINDOWS_PATH,
++    WINDOWS_PATH_LIST,
++    UNC,
++    ESCAPED_PATH,
++    ROOTED_PATH,
++    POSIX_PATH_LIST,
++    RELATIVE_PATH,
++    URL
++} path_type;
++
++int is_special_posix_path(const char* from, const char* to, char** dst, const char* dstend);
++void posix_to_win32_path(const char* from, const char* to, char** dst, const char* dstend);
++
++
++path_type find_path_start_and_type(const char** src, int recurse, const char* end);
++void copy_to_dst(const char* from, const char* to, char** dst, const char* dstend);
++void convert_path(const char** from, const char* to, path_type type, char** dst, const char* dstend);
++
++//Transformations
++//SIMPLE_WINDOWS_PATH converter. Copy as is. Hold C:\Something\like\this
++void swp_convert(const char** from, const char* to, char** dst, const char* dstend);
++//ESCAPE_WINDOWS_PATH converter. Turn backslashes to slashes and skip first /. Hold /C:\Somethind\like\this
++void ewp_convert(const char** from, const char* to, char** dst, const char* dstend);
++//WINDOWS_PATH_LIST converter. Copy as is. Hold /something/like/this;
++void wpl_convert(const char** from, const char* to, char** dst, const char* dstend);
++//UNC convert converter. Copy as is. Hold //somethig/like/this
++void unc_convert(const char** from, const char* to, char** dst, const char* dstend);
++//ESCAPED_PATH converter. Turn backslashes to slashes and skip first /. Hold //something\like\this
++void ep_convert(const char** from, const char* to, char** dst, const char* dstend);
++//ROOTED_PATH converter. Prepend root dir to front. Hold /something/like/this
++void rp_convert(const char** from, const char* to, char** dst, const char* dstend);
++//URL converter. Copy as is.
++void url_convert(const char** from, const char* to, char** dst, const char* dstend);
++//POSIX_PATH_LIST. Hold x::x/y:z
++void ppl_convert(const char** from, const char* to, char** dst, const char* dstend);
++
++
++void find_end_of_posix_list(const char** to, int* in_string) {
++    for (; **to != '\0' && (!in_string || **to != *in_string); ++*to) {
++    }
++
++    if (**to == *in_string) {
++        *in_string = 0;
++    }
++}
++
++void find_end_of_rooted_path(const char** from, const char** to, int* in_string) {
++    for (const char* it = *from; *it != '\0' && it != *to; ++it)
++        if (*it == '.' && *(it + 1) == '.' && *(it - 1) == '/') {
++            *to = it - 1;
++            return;
++        }
++
++    for (; **to != '\0'; ++*to) {
++        if (*in_string == 0 && **to == ' ') {
++            return;
++        }
++
++        if (**to == *in_string) {
++            *in_string = 0;
++            return;
++        }
++
++        if (**to == '/') {
++            if (*(*to - 1) == ' ') {
++                *to -= 1;
++                return;
++            }
++        }
++    }
++}
++
++void sub_convert(const char** from, const char** to, char** dst, const char* dstend, int* in_string) {
++    const char* copy_from = *from;
++    path_type type = find_path_start_and_type(from, false, *to);
++    debug_printf("found type %d for path %s", type, copy_from);
++
++    if (type == POSIX_PATH_LIST) {
++        find_end_of_posix_list(to, in_string);
++    }
++
++    if (type == ROOTED_PATH) {
++        find_end_of_rooted_path(from, to, in_string);
++    }
++
++    copy_to_dst(copy_from, *from, dst, dstend);
++
++    if (type != NONE) {
++        convert_path(from, *to, type, dst, dstend);
++    }
++
++    if (*dst != dstend) {
++        **dst = **to;
++        *dst += 1;
++    }
++}
++
++const char* convert(char *dst, size_t dstlen, const char *src) {
++    if (dst == NULL || dstlen == 0 || src == NULL) {
++        return dst;
++    }
++
++    int need_convert = false;
++    for (const char* it = src; *it != '\0'; ++it) {
++        if (*it == '\\' || *it == '/') {
++            need_convert = true;
++            break;
++        }
++        if (isspace(*it)) {
++            need_convert = false;
++            break;
++        }
++    }
++
++    char* dstit = dst;
++    char* dstend = dst + dstlen;
++    if (!need_convert) {
++        copy_to_dst(src, NULL, &dstit, dstend);
++        *dstit = '\0';
++        return dst;
++    }
++    *dstend = '\0';
++
++    const char* srcit = src;
++    const char* srcbeg = src;
++
++    int in_string = false;
++
++    for (; *srcit != '\0'; ++srcit) {
++        if (*srcit == '\'' || *srcit == '"') {
++            if (in_string == *srcit) {
++                if (*(srcit + 1) != in_string) {
++                    in_string = 0;
++                }
++            } else {
++                in_string = *srcit;
++            }
++            continue;
++        }
++    }
++
++    sub_convert(&srcbeg, &srcit, &dstit, dstend, &in_string);
++    if (!*srcit) {
++      *dstit = '\0';
++      return dst;
++    }
++    srcbeg = srcit + 1;
++    for (; *srcit != '\0'; ++srcit) {
++      continue;
++    }
++    copy_to_dst(srcbeg, srcit, &dstit, dstend);
++    *dstit = '\0';
++
++    /*if (dstit - dst < 2) {
++        dstit = dst;
++        copy_to_dst(src, NULL, &dstit, dstend);
++        *dstit = '\0';
++    }*/
++
++    return dst;
++}
++
++void copy_to_dst(const char* from, const char* to, char** dst, const char* dstend) {
++    for (; (*from != '\0') && (from != to) && (*dst != dstend); ++from, ++(*dst)) {
++        **dst = *from;
++    }
++}
++
++const char** move(const char** p, int count) {
++    *p += count;
++    return p;
++}
++
++path_type find_path_start_and_type(const char** src, int recurse, const char* end) {
++    const char* it = *src;
++
++    if (*it == '\0' || it == end) return NONE;
++
++    /*
++     * Skip path mangling when environment indicates it.
++     */
++    const char *no_pathconv = getenv ("MSYS_NO_PATHCONV");
++
++    if (no_pathconv) {
++        *src = end;
++        return NONE;
++    }
++
++    /* Let's not convert ~/.file to ~C:\msys64\.file */
++    if (*it == '~') {
++skip_p2w:
++        *src = end;
++        return NONE;
++    }
++
++    /*
++     * Prevent Git's :file.txt and :/message syntax from beeing modified.
++     */
++    if (*it == ':')
++        goto skip_p2w;
++
++    while (it != end && *it) {
++        switch (*it) {
++        case '`':
++        case '\'':
++        case '*':
++        case '?':
++        case '[':
++        case ']':
++            goto skip_p2w;
++        case '/':
++            if (it + 1 < end && it[1] == '~')
++                goto skip_p2w;
++            break;
++        case ':':
++            // Avoid mangling IPv6 addresses
++            if (it + 1 < end && it[1] == ':')
++                goto skip_p2w;
++
++            // Leave Git's <rev>:./name syntax alone
++            if (it + 1 < end && it[1] == '.') {
++                if (it + 2 < end && it[2] == '/')
++                    goto skip_p2w;
++                if (it + 3 < end && it[2] == '.' && it[3] == '/')
++                    goto skip_p2w;
++            }
++            break;
++        case '@':
++            // Paths do not contain '@@'
++            if (it + 1 < end && it[1] == '@')
++                goto skip_p2w;
++        }
++        ++it;
++    }
++    it = *src;
++
++    while (!isalnum(*it) && !(0x80 & *it) && *it != '/' && *it != '\\' && *it != ':' && *it != '-' && *it != '.') {
++        recurse = true;
++        it = ++*src;
++        if (it == end || *it == '\0') return NONE;
++    }
++
++    path_type result = NONE;
++
++    if (it + 1 == end) {
++        switch (*it) {
++        case '/':   return ROOTED_PATH ;
++        default:    return SIMPLE_WINDOWS_PATH;
++        }
++    }
++
++    if (isalpha(*it) && *(it + 1) == ':') {
++        if (*(it + 2) == '\\') {
++            return SIMPLE_WINDOWS_PATH;
++        }
++
++        if (*(it + 2) == '/' && memchr(it + 2, ':', end - (it + 2)) == NULL) {
++            return SIMPLE_WINDOWS_PATH;
++        }
++
++        if (*(it + 2) == '/' && memchr(it + 2, ';', end - (it + 2))) {
++            return WINDOWS_PATH_LIST;
++        }
++    }
++
++    if (*it == '.' && (*(it + 1) == '.' || *(it + 1) == '/') && memchr(it + 2, ':', end - (it + 2)) == NULL) {
++        return RELATIVE_PATH;
++    }
++
++    if (*it == '/') {
++        it += 1;
++
++        if (isalpha(*it) && *(it + 1) == ':') {
++            return ESCAPE_WINDOWS_PATH;
++        }
++
++        if (*it == '.' && *(it + 1) == '.') {
++            return SIMPLE_WINDOWS_PATH;
++        }
++
++        if (*it == '/') {
++            it += 1;
++            switch(*it) {
++              case ':': return URL;
++              case '/': return ESCAPED_PATH;
++            }
++            if (memchr(it, '/', end - it))
++              return UNC;
++            else
++              return ESCAPED_PATH;
++        }
++
++        for (; *it != '\0' && it != end; ++it) {
++            switch(*it) {
++                case ':': {char ch = *(it + 1); if (ch == '/' || ch == ':' || ch == '.') return POSIX_PATH_LIST;} return WINDOWS_PATH_LIST;
++                case ';': return WINDOWS_PATH_LIST;
++            }
++        }
++
++        if (result != NONE) {
++            return result;
++        }
++
++        return ROOTED_PATH;
++    }
++
++    int starts_with_minus = 0;
++    int starts_with_minus_alpha = 0;
++    int only_dots = *it == '.';
++    int has_slashes = 0;
++    if (*it == '-') {
++      starts_with_minus = 1;
++      it += 1;
++      if (isalpha(*it)) {
++        it += 1;
++        starts_with_minus_alpha = 1;
++        if (memchr(it, ';', end - it)) {
++        	return WINDOWS_PATH_LIST;
++        }
++      }
++    }
++
++    for (const char* it2 = it; *it2 != '\0' && it2 != end; ++it2) {
++        char ch = *it2;
++        if (starts_with_minus_alpha) {
++            if (isalpha(ch) && (*(it2+1) == ':') && (*(it2+2) == '/')) {
++                return SIMPLE_WINDOWS_PATH;
++            }
++            if (ch == '/'&& memchr(it2, ',', end - it2) == NULL) {
++                *src = it2;
++                return find_path_start_and_type(src, true, end);
++            }
++            starts_with_minus_alpha = 0;
++        }
++        if (ch == '\'' || ch == '"')
++            starts_with_minus = false;
++        if ((ch == '=') || (ch == ':' && starts_with_minus) || ((ch == '\'' || ch == '"') && result == NONE)) {
++            *src = it2 + 1;
++            return find_path_start_and_type(src, true, end);
++        }
++
++        if (ch == ',' && starts_with_minus) {
++            *src = it2 + 1;
++            return find_path_start_and_type(src, true, end);
++        }
++
++        if (ch == ':' && it2 + 1 != end) {
++            it2 += 1;
++            ch = *it2;
++            if (ch == '/' || ch == ':' || ch == '.') {
++                if (ch == '/' && *(it2 + 1) == '/') {
++                    return URL;
++                } else {
++                    if (!only_dots && !has_slashes)
++                        goto skip_p2w;
++                    return POSIX_PATH_LIST;
++                }
++            } else if (memchr(it2, '=', end - it2) == NULL) {
++                return SIMPLE_WINDOWS_PATH;
++            }
++        } else if (ch != '.') {
++            only_dots = 0;
++            if (ch == '/' || ch == '\\')
++                has_slashes = 1;
++        }
++    }
++
++    if (result != NONE) {
++        *src = it;
++        return result;
++    }
++
++    return SIMPLE_WINDOWS_PATH;
++}
++
++void convert_path(const char** from, const char* to, path_type type, char** dst, const char* dstend) {
++    switch(type) {
++        case SIMPLE_WINDOWS_PATH: swp_convert(from, to, dst, dstend); break;
++        case ESCAPE_WINDOWS_PATH: ewp_convert(from, to, dst, dstend); break;
++        case WINDOWS_PATH_LIST: wpl_convert(from, to, dst, dstend); break;
++        case RELATIVE_PATH: swp_convert(from, to, dst, dstend); break;
++        case UNC: unc_convert(from, to, dst, dstend); break;
++        case ESCAPED_PATH: ep_convert(from, to, dst, dstend); break;
++        case ROOTED_PATH: rp_convert(from, to, dst, dstend); break;
++        case URL: url_convert(from, to, dst, dstend); break;
++        case POSIX_PATH_LIST: ppl_convert(from, to, dst, dstend); break;
++        case NONE: // prevent warnings;
++        default:
++                return;
++    }
++}
++
++void swp_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    copy_to_dst(*from, to, dst, dstend);
++}
++
++void ewp_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    *from += 1;
++    unc_convert(from, to, dst, dstend);
++}
++
++void wpl_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    swp_convert(from, to, dst, dstend);
++}
++
++void unc_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    const char* it = *from;
++    for (; (*it != '\0' && it != to) && (*dst != dstend); ++it, ++(*dst)) {
++        if (*it == '\\') {
++            **dst = '/';
++        } else {
++            **dst = *it;
++        }
++    }
++}
++
++void ep_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    ewp_convert(from, to, dst, dstend);
++}
++
++void rp_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    const char* it = *from;
++    const char* real_to = to;
++
++    if (*real_to == '\0')  {
++        real_to -= 1;
++        if (*real_to != '\'' && *real_to != '"') {
++            real_to += 1;
++        }
++    }
++
++    if (!is_special_posix_path(*from, real_to, dst, dstend)) {
++        posix_to_win32_path(it, real_to, dst, dstend);
++    }
++
++    if (*dst != dstend && real_to != to) {
++        **dst = *real_to;
++        *dst += 1;
++    }
++}
++
++void url_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    unc_convert(from, to, dst, dstend);
++}
++
++void subp_convert(const char** from, const char* end, int is_url, char** dst, const char* dstend) {
++    const char* begin = *from;
++    path_type type = is_url ? URL : find_path_start_and_type(from, 0, end);
++    copy_to_dst(begin, *from, dst, dstend);
++
++    if (type == NONE) {
++        return;
++    }
++
++    char* start = *dst;
++    convert_path(from, end, type, dst, dstend);
++
++    if (!is_url) {
++        for (; start != *dst; ++start) {
++            if (*start == '/') {
++                *start = '\\';
++            }
++        }
++    }
++}
++
++void ppl_convert(const char** from, const char* to, char** dst, const char* dstend) {
++    const char *orig_dst = *dst;
++    const char* it = *from;
++    const char* beg = it;
++    int prev_was_simc = 0;
++    int is_url = 0;
++    for (; (*it != '\0' && it != to) && (*dst != dstend); ++it) {
++        if (*it == ':') {
++            if (prev_was_simc) {
++                continue;
++            }
++            if (*(it + 1) == '/' && *(it + 2) == '/' && isalpha(*beg)) {
++                is_url = 1;
++                /* double-check: protocol must be alnum (or +) */
++                for (const char *p = beg; p != it; ++p)
++                    if (!isalnum(*p) && *p != '+') {
++                        is_url = 0;
++                        break;
++                    }
++                if (is_url)
++                    continue;
++            }
++            prev_was_simc = 1;
++            subp_convert(&beg, it, is_url, dst, dstend);
++            is_url = 0;
++
++            if (*dst == dstend) {
++                system_printf("Path cut off during conversion: %s\n", orig_dst);
++                break;
++            }
++
++            **dst = ';';
++            *dst += 1;
++        }
++
++        if (*it != ':' && prev_was_simc) {
++            prev_was_simc = 0;
++            beg = it;
++        }
++    }
++
++    if (!prev_was_simc) {
++        subp_convert(&beg, it, is_url, dst, dstend);
++    }
++}
++
++int is_special_posix_path(const char* from, const char* to, char** dst, const char* dstend) {
++    const char dev_null[] = "/dev/null";
++
++    if ((to - from) == (sizeof(dev_null) - 1) && strncmp(from, "/dev/null", to - from) == 0) {
++        copy_to_dst("nul", NULL, dst, dstend);
++        return true;
++    }
++    return false;
++}
++
++void posix_to_win32_path(const char* from, const char* to, char** dst, const char* dstend) {
++    if ( from != to ) {
++        tmp_pathbuf tp;
++        char *one_path = tp.c_get();
++        strncpy(one_path, from, to-from);
++        one_path[to-from] = '\0';
++
++        path_conv conv (one_path, PC_NOFULL);
++        if (conv.error)
++        {
++          set_errno(conv.error);
++          copy_to_dst(one_path, NULL, dst, dstend);
++        } else {
++          char* win32_path = tp.c_get();
++          stpcpy (win32_path, conv.get_win32 ());
++          for (; (*win32_path != '\0') && (*dst != dstend); ++win32_path, ++(*dst)) {
++             **dst = (*win32_path == '\\') ? '/' : *win32_path;
++          }
++        }
++    }
++}
++
+diff --git a/winsup/cygwin/msys2_path_conv.h b/winsup/cygwin/msys2_path_conv.h
+new file mode 100644
+index 0000000..67d85ec
+--- /dev/null
++++ b/winsup/cygwin/msys2_path_conv.h
+@@ -0,0 +1,147 @@
++/*
++  The MSYS2 Path conversion source code is licensed under:
++  
++  CC0 1.0 Universal
++  
++  Official translations of this legal tool are available
++  
++  CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
++  LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
++  ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
++  INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
++  REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
++  PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
++  THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
++  HEREUNDER.
++  
++  Statement of Purpose
++  
++  The laws of most jurisdictions throughout the world automatically
++  confer exclusive Copyright and Related Rights (defined below) upon the
++  creator and subsequent owner(s) (each and all, an "owner") of an
++  original work of authorship and/or a database (each, a "Work").
++  
++  Certain owners wish to permanently relinquish those rights to a Work
++  for the purpose of contributing to a commons of creative, cultural and
++  scientific works ("Commons") that the public can reliably and without
++  fear of later claims of infringement build upon, modify, incorporate
++  in other works, reuse and redistribute as freely as possible in any
++  form whatsoever and for any purposes, including without limitation
++  commercial purposes. These owners may contribute to the Commons to
++  promote the ideal of a free culture and the further production of
++  creative, cultural and scientific works, or to gain reputation or
++  greater distribution for their Work in part through the use and
++  efforts of others.
++  
++  For these and/or other purposes and motivations, and without any
++  expectation of additional consideration or compensation, the person
++  associating CC0 with a Work (the "Affirmer"), to the extent that he or
++  she is an owner of Copyright and Related Rights in the Work,
++  voluntarily elects to apply CC0 to the Work and publicly distribute
++  the Work under its terms, with knowledge of his or her Copyright and
++  Related Rights in the Work and the meaning and intended legal effect
++  of CC0 on those rights.
++  
++  1. Copyright and Related Rights. A Work made available under CC0 may
++  be protected by copyright and related or neighboring rights
++  ("Copyright and Related Rights"). Copyright and Related Rights
++  include, but are not limited to, the following:
++  
++  the right to reproduce, adapt, distribute, perform, display,
++  communicate, and translate a Work;
++  moral rights retained by the original author(s) and/or performer(s);
++  publicity and privacy rights pertaining to a person's image or
++  likeness depicted in a Work;
++  rights protecting against unfair competition in regards to a Work,
++  subject to the limitations in paragraph 4(a), below;
++  rights protecting the extraction, dissemination, use and reuse of data
++  in a Work;
++  database rights (such as those arising under Directive 96/9/EC of the
++  European Parliament and of the Council of 11 March 1996 on the legal
++  protection of databases, and under any national implementation
++  thereof, including any amended or successor version of such
++  directive); and
++  other similar, equivalent or corresponding rights throughout the world
++  based on applicable law or treaty, and any national implementations
++  thereof.
++  
++  2. Waiver. To the greatest extent permitted by, but not in
++  contravention of, applicable law, Affirmer hereby overtly, fully,
++  permanently, irrevocably and unconditionally waives, abandons, and
++  surrenders all of Affirmer's Copyright and Related Rights and
++  associated claims and causes of action, whether now known or unknown
++  (including existing as well as future claims and causes of action), in
++  the Work (i) in all territories worldwide, (ii) for the maximum
++  duration provided by applicable law or treaty (including future time
++  extensions), (iii) in any current or future medium and for any number
++  of copies, and (iv) for any purpose whatsoever, including without
++  limitation commercial, advertising or promotional purposes (the
++  "Waiver"). Affirmer makes the Waiver for the benefit of each member of
++  the public at large and to the detriment of Affirmer's heirs and
++  successors, fully intending that such Waiver shall not be subject to
++  revocation, rescission, cancellation, termination, or any other legal
++  or equitable action to disrupt the quiet enjoyment of the Work by the
++  public as contemplated by Affirmer's express Statement of Purpose.
++  
++  3. Public License Fallback. Should any part of the Waiver for any
++  reason be judged legally invalid or ineffective under applicable law,
++  then the Waiver shall be preserved to the maximum extent permitted
++  taking into account Affirmer's express Statement of Purpose. In
++  addition, to the extent the Waiver is so judged Affirmer hereby grants
++  to each affected person a royalty-free, non transferable, non
++  sublicensable, non exclusive, irrevocable and unconditional license to
++  exercise Affirmer's Copyright and Related Rights in the Work (i) in
++  all territories worldwide, (ii) for the maximum duration provided by
++  applicable law or treaty (including future time extensions), (iii) in
++  any current or future medium and for any number of copies, and (iv)
++  for any purpose whatsoever, including without limitation commercial,
++  advertising or promotional purposes (the "License"). The License shall
++  be deemed effective as of the date CC0 was applied by Affirmer to the
++  Work. Should any part of the License for any reason be judged legally
++  invalid or ineffective under applicable law, such partial invalidity
++  or ineffectiveness shall not invalidate the remainder of the License,
++  and in such case Affirmer hereby affirms that he or she will not (i)
++  exercise any of his or her remaining Copyright and Related Rights in
++  the Work or (ii) assert any associated claims and causes of action
++  with respect to the Work, in either case contrary to Affirmer's
++  express Statement of Purpose.
++  
++  4. Limitations and Disclaimers.
++  
++  No trademark or patent rights held by Affirmer are waived, abandoned,
++  surrendered, licensed or otherwise affected by this document.
++  Affirmer offers the Work as-is and makes no representations or
++  warranties of any kind concerning the Work, express, implied,
++  statutory or otherwise, including without limitation warranties of
++  title, merchantability, fitness for a particular purpose, non
++  infringement, or the absence of latent or other defects, accuracy, or
++  the present or absence of errors, whether or not discoverable, all to
++  the greatest extent permissible under applicable law.
++  Affirmer disclaims responsibility for clearing rights of other persons
++  that may apply to the Work or any use thereof, including without
++  limitation any person's Copyright and Related Rights in the Work.
++  Further, Affirmer disclaims responsibility for obtaining any necessary
++  consents, permissions or other rights required for any use of the
++  Work.
++  Affirmer understands and acknowledges that Creative Commons is not a
++  party to this document and has no duty or obligation with respect to
++  this CC0 or use of the Work.
++
++  Contributions thanks to:
++    niXman <i.nixman@autistici.org>
++    Ely Arzhannikov <iarzhannikov@gmail.com>
++    Alexey Pavlov <alexpux@gmail.com>
++    Ray Donnelly <mingw.android@gmail.com>
++    Johannes Schindelin <johannes.schindelin@gmx.de>
++  
++*/
++
++#ifndef PATH_CONV_H_DB4IQBH3
++#define PATH_CONV_H_DB4IQBH3
++
++#include <stdlib.h>
++
++const char* convert(char *dst, size_t dstlen, const char *src);
++
++#endif /* end of include guard: PATH_CONV_H_DB4IQBH3 */
++
+diff --git a/winsup/cygwin/path.cc b/winsup/cygwin/path.cc
+index 405d4ba..bcde89c 100644
+--- a/winsup/cygwin/path.cc
++++ b/winsup/cygwin/path.cc
+@@ -66,6 +66,7 @@
+ #include "shared_info.h"
+ #include "tls_pbuf.h"
+ #include "environ.h"
++#include "msys2_path_conv.h"
+ #undef basename
+ 
+ suffix_info stat_suffixes[] =
+@@ -741,6 +742,12 @@ path_conv::check (const char *src, unsigned opt,
+ 	      need_directory = 1;
+ 	      *--tail = '\0';
+ 	    }
++	  /* Special case for "/" must set need_directory, without removing
++	     trailing slash */
++	  else if (tail == path_copy + 1 && isslash (tail[-1]))
++	    {
++	      need_directory = 1;
++	    }
+ 	  path_end = tail;
+ 
+ 	  /* Scan path_copy from right to left looking either for a symlink
+@@ -1287,6 +1294,7 @@ path_conv::check (const char *src, unsigned opt,
+ 		cfree (wide_path);
+ 	      wide_path = NULL;
+ 	    }
++
+ 	  if (need_directory)
+ 	    {
+ 	      size_t n = strlen (this->path);
+@@ -1721,6 +1729,173 @@ conv_path_list (const char *src, char *dst, size_t size,
+ 
+ /********************** Symbolic Link Support **************************/
+ 
++static int
++recursiveCopyCheckSymlink(PUNICODE_STRING src, bool& isdirlink)
++{
++  path_conv pc (src, PC_SYM_NOFOLLOW|PC_SYM_NOFOLLOW_REP);
++  if (pc.error)
++    {
++      set_errno (pc.error);
++      return -1;
++    }
++  isdirlink = pc.issymlink ();
++  return 0;
++}
++
++/*
++  Create a deep copy of src as dst, while avoiding descending in origpath.
++*/
++static int
++recursiveCopy (PUNICODE_STRING src, PUNICODE_STRING dst, USHORT origsrclen,
++	       USHORT origdstlen, PWIN32_FIND_DATAW dHfile = NULL)
++{
++  HANDLE dH = INVALID_HANDLE_VALUE;
++  NTSTATUS status;
++  int srcpos = src->Length;
++  int dstpos = dst->Length;
++  int res = -1;
++  bool freedHfile = false;
++
++  if (!dHfile)
++    {
++      dHfile = (PWIN32_FIND_DATAW) cmalloc_abort (HEAP_STR, sizeof (*dHfile));
++      freedHfile = true;
++    }
++
++  debug_printf ("recursiveCopy (%S, %S)", src, dst);
++
++  /* Create the destination directory */
++  if (!CreateDirectoryExW (src->Buffer, dst->Buffer, NULL))
++    {
++      debug_printf ("CreateDirectoryExW(%S, %S, 0) failed", src, dst);
++      __seterrno ();
++      goto done;
++    }
++  /* Descend into the source directory */
++  if (src->Buffer[(src->Length - 1) / sizeof (WCHAR)] != L'\\')
++    {
++      status = RtlAppendUnicodeToString (src, L"\\*");
++    }
++  else
++    {
++      status = RtlAppendUnicodeToString (src, L"*");
++      srcpos -= sizeof (WCHAR);
++    }
++  if (!NT_SUCCESS (status))
++    {
++      __seterrno_from_nt_status (status);
++      goto done;
++    }
++  if (dst->Buffer[(dst->Length - 1) / sizeof (WCHAR)] != L'\\')
++      status = RtlAppendUnicodeToString (dst, L"\\");
++  else
++      dstpos -= sizeof (WCHAR);
++  if (!NT_SUCCESS (status))
++    {
++      __seterrno_from_nt_status (status);
++      goto done;
++    }
++
++  dH = FindFirstFileExW (src->Buffer, FindExInfoBasic, dHfile,
++			 FindExSearchNameMatch, NULL,
++			 FIND_FIRST_EX_LARGE_FETCH);
++  if (dH == INVALID_HANDLE_VALUE)
++    {
++      __seterrno ();
++      goto done;
++    }
++
++  do
++    {
++      bool isdirlink = false;
++      debug_printf ("dHfile: %W", dHfile->cFileName);
++      if (dHfile->cFileName[0] == L'.' &&
++	  (!dHfile->cFileName[1] ||
++	   (dHfile->cFileName[1] == L'.' && !dHfile->cFileName[2])))
++	continue;
++      /* Append the directory item filename to both source and destination */
++      src->Length = srcpos + sizeof (WCHAR);
++      dst->Length = dstpos + sizeof (WCHAR);
++      status = RtlAppendUnicodeToString (src, dHfile->cFileName);
++      if (!NT_SUCCESS (status))
++	{
++	  __seterrno_from_nt_status (status);
++	  goto done;
++	}
++      status = RtlAppendUnicodeToString (dst, dHfile->cFileName);
++      if (!NT_SUCCESS (status))
++	{
++	  __seterrno_from_nt_status (status);
++	  goto done;
++	}
++      debug_printf ("%S -> %S", src, dst);
++      if ((dHfile->dwFileAttributes &
++	    (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) ==
++	  (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))
++	{
++	  /* I was really hoping to avoid using path_conv in the recursion,
++	     but maybe putting it in its own function will prevent it from
++	     taking up space in the stack frame */
++	  if (recursiveCopyCheckSymlink (src, isdirlink))
++	    goto done;
++	}
++      if (isdirlink)
++        {
++	  /* CreateDirectoryEx seems to "copy" directory reparse points, which
++	     CopyFileEx can only do with a flag introduced in 19041. */
++	  if (!CreateDirectoryExW (src->Buffer, dst->Buffer, NULL))
++	    {
++	      debug_printf ("CreateDirectoryExW(%S, %S, 0) failed", src, dst);
++	      __seterrno ();
++	      goto done;
++	    }
++	}
++      else if (dHfile->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
++	{
++	  /* Recurse into the child directory */
++	  /* avoids endless recursion */
++	  if (src->Length <= origsrclen ||
++	      (!wcsncmp (src->Buffer, dst->Buffer, origdstlen / sizeof (WCHAR)) &&
++	       (!src->Buffer[origdstlen / sizeof (WCHAR)] ||
++		iswdirsep(src->Buffer[origdstlen / sizeof (WCHAR)]))))
++	    {
++	      set_errno (ELOOP);
++	      goto done;
++	    }
++	  if (recursiveCopy (src, dst, origsrclen, origdstlen, dHfile))
++	    goto done;
++	}
++      else
++	{
++	  /* Just copy the file */
++	  if (!CopyFileExW (src->Buffer, dst->Buffer, NULL, NULL, NULL,
++			    COPY_FILE_COPY_SYMLINK))
++	    {
++	      __seterrno ();
++	      goto done;
++	    }
++	}
++    }
++  while (FindNextFileW (dH, dHfile));
++
++  if (GetLastError() != ERROR_NO_MORE_FILES)
++    {
++      __seterrno ();
++      goto done;
++    }
++  res = 0;
++
++done:
++
++  if (dH != INVALID_HANDLE_VALUE)
++    FindClose (dH);
++
++  if (freedHfile)
++    cfree (dHfile);
++
++  return res;
++}
++
+ /* Create a symlink from FROMPATH to TOPATH. */
+ 
+ extern "C" int
+@@ -2047,6 +2222,84 @@ symlink_wsl (const char *oldpath, path_conv &win32_newpath)
+   return 0;
+ }
+ 
++int
++symlink_deepcopy (const char *oldpath, path_conv &win32_newpath)
++{
++  tmp_pathbuf tp;
++  path_conv win32_oldpath;
++
++  resolve_symlink_target (oldpath, win32_newpath, win32_oldpath);
++  if (win32_oldpath.error)
++    {
++      set_errno (win32_oldpath.error);
++      return -1;
++    }
++  if (win32_oldpath.isspecial ())
++    return -2;
++
++  /* MSYS copy file instead make symlink */
++  /* As a MSYS limitation, the source path must exist. */
++  if (!win32_oldpath.exists ())
++    {
++      set_errno (ENOENT);
++      return -1;
++    }
++
++  PUNICODE_STRING w_oldpath = win32_oldpath.get_nt_native_path ();
++  PUNICODE_STRING w_newpath = win32_newpath.get_nt_native_path ();
++  if (w_oldpath->Buffer[1] == L'?')
++    w_oldpath->Buffer[1] = L'\\';
++  if (w_newpath->Buffer[1] == L'?')
++    w_newpath->Buffer[1] = L'\\';
++  if (win32_oldpath.isdir ())
++    {
++      /* we need a larger UNICODE_STRING MaximumLength than
++	 get_nt_native_path allocates for the recursive copy */
++      UNICODE_STRING u_oldpath, u_newpath;
++      RtlCopyUnicodeString (tp.u_get (&u_oldpath), w_oldpath);
++      RtlCopyUnicodeString (tp.u_get (&u_newpath), w_newpath);
++      return recursiveCopy (&u_oldpath, &u_newpath,
++			    u_oldpath.Length, u_newpath.Length);
++    }
++  else
++    {
++      bool isdirlink = false;
++      if (win32_oldpath.issymlink () &&
++	  win32_oldpath.is_known_reparse_point ())
++	{
++	  /* Is there a better way to know this? */
++	  DWORD attr = getfileattr (win32_oldpath.get_win32 (),
++				    !!win32_oldpath.objcaseinsensitive ());
++	  if (attr == INVALID_FILE_ATTRIBUTES)
++	    {
++	      __seterrno ();
++	      return -1;
++	    }
++	  isdirlink = attr & FILE_ATTRIBUTE_DIRECTORY;
++	}
++      if (isdirlink)
++        {
++	  /* CreateDirectoryEx seems to "copy" directory reparse points, which
++	     CopyFileEx can only do with a flag introduced in 19041. */
++	  if (!CreateDirectoryExW (w_oldpath->Buffer, w_newpath->Buffer, NULL))
++	    {
++	      debug_printf ("CreateDirectoryExW(%S, %S, 0) failed", w_oldpath,
++			    w_newpath);
++	      __seterrno ();
++	      return -1;
++	    }
++	}
++      else if (!CopyFileExW (w_oldpath->Buffer, w_newpath->Buffer, NULL, NULL,
++			NULL, COPY_FILE_COPY_SYMLINK))
++	{
++	  __seterrno ();
++	  return -1;
++	}
++    }
++
++  return 0;
++}
++
+ int
+ symlink_worker (const char *oldpath, path_conv &win32_newpath, bool isdevice)
+ {
+@@ -2114,6 +2367,13 @@ symlink_worker (const char *oldpath, path_conv &win32_newpath, bool isdevice)
+ 	case WSYM_nfs:
+ 	  res = symlink_nfs (oldpath, win32_newpath);
+ 	  __leave;
++	case WSYM_deepcopy:
++	  res = symlink_deepcopy (oldpath, win32_newpath);
++	  if (!res || res == -1)
++	    __leave;
++	  /* fall back to sysfile symlink type */
++	  wsym_type = WSYM_sysfile;
++	  break;
+ 	case WSYM_native:
+ 	case WSYM_nativestrict:
+ 	  res = symlink_native (oldpath, win32_newpath);
+@@ -3588,8 +3848,9 @@ restart:
+ 	 differ, return the final path as symlink content and set symlen
+ 	 to a negative value.  This forces path_conv::check to restart
+ 	 symlink evaluation with the new path. */
+-      if ((pc_flags () & (PC_SYM_FOLLOW | PC_SYM_NOFOLLOW_REP))
+-	  == PC_SYM_FOLLOW)
++      if (nativeinnerlinks
++	  && (pc_flags () & (PC_SYM_FOLLOW | PC_SYM_NOFOLLOW_REP))
++	      == PC_SYM_FOLLOW)
+ 	{
+ 	  PWCHAR fpbuf = tp.w_get ();
+ 	  DWORD ret;
+@@ -3898,6 +4159,73 @@ fchdir (int fd)
+   return res;
+ }
+ 
++//
++// Important: If returned pointer == arg, then this function
++//            did not malloc that pointer; otherwise free it.
++//
++extern "C" char *
++arg_heuristic_with_exclusions (char const * const arg, char const * exclusions, size_t exclusions_count)
++{
++  char *arg_result;
++
++  // Must return something ..
++  size_t arglen = (arg ? strlen (arg): 0);
++  
++  if (arglen == 0 || !arg)
++  {
++    arg_result = (char *)malloc (sizeof (char));
++    arg_result[0] = '\0';
++    return arg_result;
++  }
++
++  for (size_t excl = 0; excl < exclusions_count; ++excl)
++    {
++      /* Since we've got regex linked we should maybe switch to that, but
++         running regexes for every argument could be too slow. */
++      if ( strcmp (exclusions, "*") == 0 || (strlen (exclusions) && strstr (arg, exclusions) == arg) )
++        return (char*)arg;
++      exclusions += strlen (exclusions) + 1;
++    }
++
++  // Leave enough room for at least 16 path elements; we might be converting
++  // a path list.
++  size_t stack_len = arglen + 16 * MAX_PATH;
++  char * stack_path = (char *)malloc (stack_len);
++  if (!stack_path)
++    {
++      debug_printf ("out of stack space?");
++      return (char *)arg;
++    }
++  memset (stack_path, 0, MAX_PATH);
++  convert (stack_path, stack_len - 1, arg);
++  debug_printf ("convert()'ed: %s (length %d)\n.....->: %s", arg, arglen, stack_path);
++  // Don't allocate memory if no conversion happened.
++  if (!strcmp (arg, stack_path))
++    {
++      if (arg != stack_path)
++        {
++          free (stack_path);
++        }
++      return ((char *)arg);
++    }
++  arg_result = (char *)realloc (stack_path, strlen (stack_path)+1);
++  // Windows doesn't like empty entries in PATH env. variables (;;)
++  char* semisemi = strstr(arg_result, ";;");
++  while (semisemi)
++    {
++      memmove(semisemi, semisemi+1, strlen(semisemi));
++      semisemi = strstr(semisemi, ";;");
++    }
++  return arg_result;
++}
++
++extern "C" char *
++arg_heuristic (char const * const arg)
++{
++  return arg_heuristic_with_exclusions (arg, NULL, 0);
++}
++
++
+ /******************** Exported Path Routines *********************/
+ 
+ /* Cover functions to the path conversion routines.
+@@ -4571,6 +4899,18 @@ find_fast_cwd_pointer ()
+          %rcx for the subsequent RtlEnterCriticalSection call. */
+       lock = (const uint8_t *) memmem ((const char *) use_cwd, 80,
+                                        "\x48\x8d\x0d", 3);
++      if (lock)
++	{
++	  /* A recent Windows 11 Preview calls `lea rel(rip),%rcx' then
++	     a `mov` and a `movups` instruction, and only then
++	     `callq RtlEnterCriticalSection'.
++	     */
++	  if (memmem (lock + 7, 8, "\x4c\x89\x78\x10\x0f\x11\x40\xc8", 8))
++	    {
++	      call_rtl_offset = 15;
++	    }
++	}
++
+       if (!lock)
+ 	{
+ 	  /* Windows 8.1 Preview calls `lea rel(rip),%r12' then some unrelated
+diff --git a/winsup/cygwin/scripts/gendef b/winsup/cygwin/scripts/gendef
+index 861a240..8a16292 100755
+--- a/winsup/cygwin/scripts/gendef
++++ b/winsup/cygwin/scripts/gendef
+@@ -232,7 +232,10 @@ sigdelayed:
+ 	movl	\$0x0d,%eax
+ 	xorl	%ecx,%ecx
+ 	cpuid	# get necessary space for xsave
++	movl	%ebx,%ebx # clear upper 32 bits from a faulty CPUID implementation
+ 	movq	%rbx,%rcx
++	addq	\$63, %rbx
++	andq	\$-64, %rbx # align to next 64-byte multiple
+ 	addq	\$0x48,%rbx # 0x18 for alignment, 0x30 for additional space
+ 	subq	%rbx,%rsp
+ 	movl	%ebx,0x24(%rsp)
+diff --git a/winsup/cygwin/scripts/mkvers.sh b/winsup/cygwin/scripts/mkvers.sh
+index 38f439c..34d8d6d 100755
+--- a/winsup/cygwin/scripts/mkvers.sh
++++ b/winsup/cygwin/scripts/mkvers.sh
+@@ -16,6 +16,7 @@ incfile="$1"; shift
+ rcfile="$1"; shift
+ windres="$1"; shift
+ iflags=
++msys2_runtime_commit=
+ # Find header file locations
+ while [ -n "$*" ]; do
+   case "$1" in
+@@ -26,6 +27,9 @@ while [ -n "$*" ]; do
+     shift
+     iflags="$iflags -I$1"
+       ;;
++  -DMSYS2_RUNTIME_COMMIT=*)
++    msys2_runtime_commit="${1#*=}"
++    ;;
+   esac
+   shift
+ done
+@@ -123,7 +127,7 @@ dir=$(echo $dir | sed -e 's%/include/cygwin.*$%%' -e 's%include/cygwin.*$%.%')
+ ) | while read var; do
+     read val
+ cat <<EOF
+-  "%%% Cygwin $var: $val\n"
++  "%%% MSYS $var: $val\n"
+ EOF
+ done | tee /tmp/mkvers.$$ 1>&9
+ 
+@@ -135,9 +139,9 @@ trap "rm -f /tmp/mkvers.$$" 0 1 2 15
+ #
+ cat <<EOF 1>&9
+ #ifdef DEBUGGING
+-  "%%% Cygwin shared id: " CYGWIN_VERSION_DLL_IDENTIFIER "S" shared_data_version "-$builddate\n"
++  "%%% MSYS shared id: " CYGWIN_VERSION_DLL_IDENTIFIER "S" shared_data_version "-$builddate\n"
+ #else
+-  "%%% Cygwin shared id: " CYGWIN_VERSION_DLL_IDENTIFIER "S" shared_data_version "\n"
++  "%%% MSYS shared id: " CYGWIN_VERSION_DLL_IDENTIFIER "S" shared_data_version "\n"
+ #endif
+   "END_CYGWIN_VERSION_INFO\n\0";
+ cygwin_version_info cygwin_version =
+@@ -168,6 +172,10 @@ then
+   cvs_tag="$(echo $wv_cvs_tag | sed -e 's/-branch.*//')"
+   cygwin_ver="$cygwin_ver-$cvs_tag"
+ fi
++if [ -n "$msys2_runtime_commit" ]
++then
++  cygwin_ver="$cygwin_ver-$msys2_runtime_commit"
++fi
+ 
+ echo "Version $cygwin_ver"
+ set -$- $builddate
+diff --git a/winsup/cygwin/scripts/speclib b/winsup/cygwin/scripts/speclib
+index 41a3a8e..42a02c5 100755
+--- a/winsup/cygwin/scripts/speclib
++++ b/winsup/cygwin/scripts/speclib
+@@ -38,6 +38,7 @@ while (<$nm_fd>) {
+     study;
+     if (/ I _?(.*)_dll_iname/o) {
+ 	$dllname = $1;
++	$dllname =~ s/_2_0/-2.0/;
+     } else {
+ 	my ($file, $member, $symbol) = m%^([^:]*):([^:]*(?=:))?.* T (.*)%o;
+ 	next if !defined($symbol) || $symbol =~ $exclude_regex;
+diff --git a/winsup/cygwin/sec/auth.cc b/winsup/cygwin/sec/auth.cc
+index f9906a5..2361ae5 100644
+--- a/winsup/cygwin/sec/auth.cc
++++ b/winsup/cygwin/sec/auth.cc
+@@ -462,7 +462,7 @@ verify_token (HANDLE token, cygsid &usersid, user_groups &groups, bool *pintern)
+       if (!NT_SUCCESS (status))
+ 	debug_printf ("NtQueryInformationToken(), %y", status);
+       else
+-	*pintern = intern = !memcmp (ts.SourceName, "Cygwin.1", 8);
++	*pintern = intern = !memcmp (ts.SourceName, "MSYS.2", 6);
+     }
+   /* Verify usersid */
+   cygsid tok_usersid (NO_SID);
+@@ -747,7 +747,7 @@ s4uauth (bool logon, PCWSTR domain, PCWSTR user, NTSTATUS &ret_status)
+     {
+       /* Register as logon process. */
+       debug_printf ("Impersonation requested");
+-      RtlInitAnsiString (&name, "Cygwin");
++      RtlInitAnsiString (&name, "MSYS");
+       status = LsaRegisterLogonProcess (&name, &lsa_hdl, &sec_mode);
+     }
+   else
+@@ -786,11 +786,11 @@ s4uauth (bool logon, PCWSTR domain, PCWSTR user, NTSTATUS &ret_status)
+     }
+ 
+   /* Create origin. */
+-  stpcpy (origin.buf, "Cygwin");
++  stpcpy (origin.buf, "MSYS");
+   RtlInitAnsiString (&origin.str, origin.buf);
+ 
+   /* Create token source. */
+-  memcpy (ts.SourceName, "Cygwin.1", 8);
++  memcpy (ts.SourceName, "MSYS.2", 6);
+   ts.SourceIdentifier.HighPart = 0;
+   ts.SourceIdentifier.LowPart = kerberos_auth ? 0x0105 : 0x0106;
+ 
+diff --git a/winsup/cygwin/signal.cc b/winsup/cygwin/signal.cc
+index f8ba67e..2f543bb 100644
+--- a/winsup/cygwin/signal.cc
++++ b/winsup/cygwin/signal.cc
+@@ -398,7 +398,7 @@ killpg (pid_t pgrp, int sig)
+ extern "C" void
+ abort (void)
+ {
+-  _my_tls.incyg++;
++  _my_tls.incyg = _my_tls.incyg + 1;
+   sig_dispatch_pending ();
+   /* Ensure that SIGABRT can be caught regardless of blockage. */
+   sigset_t sig_mask;
+diff --git a/winsup/cygwin/sigproc.cc b/winsup/cygwin/sigproc.cc
+index 4ff0596..dda1a71 100644
+--- a/winsup/cygwin/sigproc.cc
++++ b/winsup/cygwin/sigproc.cc
+@@ -897,7 +897,7 @@ int child_info::retry_count = 0;
+ child_info::child_info (unsigned in_cb, child_info_types chtype,
+ 			bool need_subproc_ready):
+   msv_count (0), cb (in_cb), intro (PROC_MAGIC_GENERIC),
+-  magic (CHILD_INFO_MAGIC), type (chtype), cygheap (::cygheap),
++  magic (CHILD_INFO_MAGIC ^ MSYS2_RUNTIME_COMMIT_HEX), type (chtype), cygheap (::cygheap),
+   cygheap_max (::cygheap_max), flag (0), retry (child_info::retry_count),
+   rd_proc_pipe (NULL), wr_proc_pipe (NULL), subproc_ready (NULL),
+   sigmask (_my_tls.sigmask)
+diff --git a/winsup/cygwin/spawn.cc b/winsup/cygwin/spawn.cc
+index 37182ec..b0eeacf 100644
+--- a/winsup/cygwin/spawn.cc
++++ b/winsup/cygwin/spawn.cc
+@@ -286,6 +286,19 @@ child_info_spawn::worker (const char *prog_arg, const char *const *argv,
+   bool rc;
+   int res = -1;
+ 
++  /* Environment variable MSYS2_ARG_CONV_EXCL contains a list
++     of ';' separated argument prefixes to pass un-modified.
++     A value of * means don't convert any arguments. */
++  char* msys2_arg_conv_excl_env = getenv("MSYS2_ARG_CONV_EXCL");
++  char* msys2_arg_conv_excl = NULL;
++  size_t msys2_arg_conv_excl_count = 0;
++  if (msys2_arg_conv_excl_env)
++    {
++      msys2_arg_conv_excl = (char*)alloca (strlen(msys2_arg_conv_excl_env)+1);
++      strcpy (msys2_arg_conv_excl, msys2_arg_conv_excl_env);
++      msys2_arg_conv_excl_count = string_split_delimited (msys2_arg_conv_excl, ';');
++    }
++
+   /* Check if we have been called from exec{lv}p or spawn{lv}p and mask
+      mode to keep only the spawn mode. */
+   bool p_type_exec = !!(mode & _P_PATH_TYPE_EXEC);
+@@ -325,7 +338,6 @@ child_info_spawn::worker (const char *prog_arg, const char *const *argv,
+   int c_flags;
+ 
+   STARTUPINFOW si = {};
+-  int looped = 0;
+ 
+   fhandler_termios::spawn_worker term_spawn_worker;
+ 
+@@ -377,6 +389,20 @@ child_info_spawn::worker (const char *prog_arg, const char *const *argv,
+ 	  moreinfo->argc = newargv.argc;
+ 	  moreinfo->argv = newargv;
+ 	}
++      else
++	{
++	  for (int i = 0; i < newargv.argc; i++)
++	    {
++	      //convert argv to win32
++	      int newargvlen = strlen (newargv[i]);
++	      char *tmpbuf = (char *)malloc (newargvlen + 1);
++	      memcpy (tmpbuf, newargv[i], newargvlen + 1);
++	      tmpbuf = arg_heuristic_with_exclusions(tmpbuf, msys2_arg_conv_excl, msys2_arg_conv_excl_count);
++	      debug_printf("newargv[%d] = %s", i, newargv[i]);
++	      newargv.replace (i, tmpbuf);
++	      free (tmpbuf);
++	    }
++	}
+       if ((wincmdln || !real_path.iscygexec ())
+ 	   && !cmd.fromargv (newargv, real_path.get_win32 (),
+ 			     real_path.iscygexec ()))
+@@ -508,10 +534,13 @@ child_info_spawn::worker (const char *prog_arg, const char *const *argv,
+       bool switch_user = ::cygheap->user.issetuid ()
+ 			 && (::cygheap->user.saved_uid
+ 			     != ::cygheap->user.real_uid);
++      bool keep_posix = (iscmd (argv[0], "strace.exe")
++			|| iscmd (argv[0], "strace")) ? true : real_path.iscygexec ();
+       moreinfo->envp = build_env (envp, envblock, moreinfo->envc,
+ 				  real_path.iscygexec (),
+ 				  switch_user ? ::cygheap->user.primary_token ()
+-					      : NULL);
++					      : NULL,
++				  keep_posix);
+       if (!moreinfo->envp || !envblock)
+ 	{
+ 	  set_errno (E2BIG);
+@@ -865,7 +894,6 @@ child_info_spawn::worker (const char *prog_arg, const char *const *argv,
+ 	    {
+ 	      if (!proc_retry (pi.hProcess))
+ 		{
+-		  looped++;
+ 		  goto loop;
+ 		}
+ 	      close_all_files (true);
+diff --git a/winsup/cygwin/strfuncs.cc b/winsup/cygwin/strfuncs.cc
+index 0cf41ce..85427a0 100644
+--- a/winsup/cygwin/strfuncs.cc
++++ b/winsup/cygwin/strfuncs.cc
+@@ -211,9 +211,9 @@ c8rtomb (char *s, char8_t c8, mbstate_t *ps)
+     {
+       /* We already collected something... */
+       int idx = ps->__count & 0x3;
+-      char8_t &c1 = ps->__value.__wchb[0];
+-      char8_t &c2 = ps->__value.__wchb[1];
+-      char8_t &c3 = ps->__value.__wchb[2];
++      unsigned char &c1 = ps->__value.__wchb[0];
++      unsigned char &c2 = ps->__value.__wchb[1];
++      unsigned char &c3 = ps->__value.__wchb[2];
+ 
+       switch (idx)
+ 	{
+diff --git a/winsup/cygwin/syscalls.cc b/winsup/cygwin/syscalls.cc
+index 5ca02c0..b2dd783 100644
+--- a/winsup/cygwin/syscalls.cc
++++ b/winsup/cygwin/syscalls.cc
+@@ -342,7 +342,7 @@ try_to_bin (path_conv &pc, HANDLE &fh, ACCESS_MASK access, ULONG flags)
+     }
+   else
+     {
+-      /* Create unique filename.  Start with a dot, followed by "cyg"
++      /* Create unique filename.  Start with a dot, followed by "msys"
+ 	 transposed to the Unicode private use area in the U+f700 area
+ 	 on file systems supporting Unicode (except Samba), followed by
+ 	 the inode number in hex, followed by a path hash in hex.  The
+@@ -350,7 +350,7 @@ try_to_bin (path_conv &pc, HANDLE &fh, ACCESS_MASK access, ULONG flags)
+       RtlAppendUnicodeToString (&recycler,
+ 				(pc.fs_flags () & FILE_UNICODE_ON_DISK
+ 				 && !pc.fs_is_samba ())
+-				? L".\xf763\xf779\xf767" : L".cyg");
++				? L".\xf76d\xf773\xf779\xf773" : L".msys");
+       pfii = (PFILE_INTERNAL_INFORMATION) infobuf;
+       status = NtQueryInformationFile (fh, &io, pfii, sizeof *pfii,
+ 				       FileInternalInformation);
+@@ -4558,7 +4558,7 @@ popen (const char *command, const char *in_type)
+ 
+       /* Start a shell process to run the given command without forking. */
+       child_info_spawn ch_spawn_local (_CH_NADA);
+-      pid_t pid = ch_spawn_local.worker ("/bin/sh", argv, environ, _P_NOWAIT,
++      pid_t pid = ch_spawn_local.worker ("/usr/bin/sh", argv, environ, _P_NOWAIT,
+ 					 __std[0], __std[1]);
+ 
+       /* Reinstate the close-on-exec state */
+diff --git a/winsup/cygwin/syslog.cc b/winsup/cygwin/syslog.cc
+index 6a29550..431f9d2 100644
+--- a/winsup/cygwin/syslog.cc
++++ b/winsup/cygwin/syslog.cc
+@@ -26,7 +26,11 @@ details. */
+ #include "cygtls.h"
+ #include "tls_pbuf.h"
+ 
++#ifdef __MSYS__
++#define CYGWIN_LOG_NAME L"MSYS"
++#else
+ #define CYGWIN_LOG_NAME L"Cygwin"
++#endif
+ 
+ static struct
+ {
+diff --git a/winsup/cygwin/uinfo.cc b/winsup/cygwin/uinfo.cc
+index 57bb6d0..3d3b804 100644
+--- a/winsup/cygwin/uinfo.cc
++++ b/winsup/cygwin/uinfo.cc
+@@ -2824,7 +2824,7 @@ pwdgrp::fetch_account_from_windows (fetch_user_arg_t &arg, bool ugid_caching, cy
+ 		     dom, name,
+ 		     sid.string ((char *) sidstr),
+ 		     home ?: "/home/", home ? L"" : name,
+-		     shell ?: "/bin/bash");
++		     shell ?: "/usr/bin/bash");
+   if (gecos)
+     free (gecos);
+   if (home)
+diff --git a/winsup/cygwin/uname.cc b/winsup/cygwin/uname.cc
+index c08e30f..8f984fa 100644
+--- a/winsup/cygwin/uname.cc
++++ b/winsup/cygwin/uname.cc
+@@ -24,6 +24,24 @@ extern "C" int getdomainname (char *__name, size_t __len);
+ #define ATTRIBUTE_NONSTRING
+ #endif
+ 
++static const char*
++get_sysname()
++{
++#ifdef __MSYS__
++  char* msystem = getenv("MSYSTEM");
++  if (!msystem || strcmp(msystem, "MSYS") == 0)
++    return "MSYS";
++  else if (strcmp(msystem, "CYGWIN") == 0)
++    return "CYGWIN";
++  else if (strstr(msystem, "32") != NULL)
++    return "MINGW32";
++  else
++    return "MINGW64";
++#else
++  return "CYGWIN";
++#endif
++}
++
+ /* uname: POSIX 4.4.1.1 */
+ 
+ /* New entrypoint for applications since API 335 */
+@@ -37,7 +55,9 @@ uname_x (struct utsname *name)
+ 
+       memset (name, 0, sizeof (*name));
+       /* sysname */
+-      n = __small_sprintf (name->sysname, "CYGWIN_%s-%u",
++      const char* sysname = get_sysname();
++      n = __small_sprintf (name->sysname, "%s_%s-%u",
++			   sysname,
+ 			   wincap.osname (), wincap.build_number ());
+       if (wincap.host_machine () != wincap.cygwin_machine ())
+ 	{
+@@ -71,18 +91,19 @@ uname_x (struct utsname *name)
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wformat-truncation="
+ #ifdef CYGPORT_RELEASE_INFO
+-      snprintf (name->release, _UTSNAME_LENGTH, "%s.%s",
+-		__XSTRING (CYGPORT_RELEASE_INFO), name->machine);
++      snprintf (name->release, _UTSNAME_LENGTH, "%s-%s.%s",
++		__XSTRING (CYGPORT_RELEASE_INFO), MSYS2_RUNTIME_COMMIT_SHORT, name->machine);
+ #else
+       extern const char *uname_dev_version;
+       if (uname_dev_version && uname_dev_version[0])
+-	snprintf (name->release, _UTSNAME_LENGTH, "%s.%s",
+-		  uname_dev_version, name->machine);
++	snprintf (name->release, _UTSNAME_LENGTH, "%s-%s.%s",
++		  uname_dev_version, MSYS2_RUNTIME_COMMIT_SHORT, name->machine);
+       else
+-	__small_sprintf (name->release, "%d.%d.%d-api-%d.%s",
++	__small_sprintf (name->release, "%d.%d.%d-%s-api-%d.%s",
+ 			 cygwin_version.dll_major / 1000,
+ 			 cygwin_version.dll_major % 1000,
+ 			 cygwin_version.dll_minor,
++			 MSYS2_RUNTIME_COMMIT_SHORT,
+ 			 cygwin_version.api_minor,
+ 			 name->machine);
+ #endif
+@@ -104,7 +125,7 @@ uname_x (struct utsname *name)
+ /* Old entrypoint for applications up to API 334 */
+ struct old_utsname
+ {
+-  char sysname[20];
++  char sysname[21];
+   char nodename[20];
+   char release[20];
+   char version[20];
+@@ -118,20 +139,22 @@ uname (struct utsname *in_name)
+   __try
+     {
+       memset (name, 0, sizeof (*name));
+-      __small_sprintf (name->sysname, "CYGWIN_%s", wincap.osname ());
++      const char* sysname = get_sysname();
++      __small_sprintf (name->sysname, "%s_%s", sysname, wincap.osname ());
+ 
+       /* Computer name */
+       cygwin_gethostname (name->nodename, sizeof (name->nodename) - 1);
+ 
+       /* Cygwin dll release */
+-      __small_sprintf (name->release, "%d.%d.%d(%d.%d/%d/%d)",
++      __small_sprintf (name->release, "%d.%d.%d(%d.%d/%d/%d/%s)",
+ 		       cygwin_version.dll_major / 1000,
+ 		       cygwin_version.dll_major % 1000,
+ 		       cygwin_version.dll_minor,
+ 		       cygwin_version.api_major,
+ 		       cygwin_version.api_minor,
+ 		       cygwin_version.shared_data,
+-		       cygwin_version.mount_registry);
++		       cygwin_version.mount_registry,
++		       MSYS2_RUNTIME_COMMIT_SHORT);
+ 
+       /* Cygwin "version" aka build date */
+       strcpy (name->version, cygwin_version.dll_build_date);
+diff --git a/winsup/cygwin/winver.rc b/winsup/cygwin/winver.rc
+index 980d512..58878d4 100644
+--- a/winsup/cygwin/winver.rc
++++ b/winsup/cygwin/winver.rc
+@@ -35,7 +35,7 @@ BEGIN
+       VALUE "InternalName", CYGWIN_DLL_NAME
+       VALUE "LegalCopyright", "Copyright \251 Cygwin Authors 1996-" STRINGIFY(CYGWIN_BUILD_YEAR)
+       VALUE "OriginalFilename", CYGWIN_DLL_NAME
+-      VALUE "ProductName", "Cygwin"
++      VALUE "ProductName", "MSYS2"
+       VALUE "ProductVersion", STRINGIFY(CYGWIN_VERSION)
+       VALUE "APIVersion", CYGWIN_API_VERSION
+       VALUE "SharedMemoryVersion", STRINGIFY(CYGWIN_VERSION_SHARED_DATA)
+diff --git a/winsup/doc/Makefile.am b/winsup/doc/Makefile.am
+index e3ee326..e6fec84 100644
+--- a/winsup/doc/Makefile.am
++++ b/winsup/doc/Makefile.am
+@@ -10,9 +10,7 @@ man1_MANS =
+ man3_MANS =
+ man5_MANS =
+ 
+-doc_DATA = \
+-	cygwin-ug-net/cygwin-ug-net.pdf \
+-	cygwin-api/cygwin-api.pdf
++doc_DATA =
+ 
+ htmldir = $(datarootdir)/doc
+ 
+@@ -35,8 +33,7 @@ all-local: Makefile.dep \
+ 	cygwin-ug-net/cygwin-ug-net.html \
+ 	faq/faq.html faq/faq.body \
+ 	cygwin-ug-net/cygwin-ug-net-nochunks.html.gz \
+-	api2man.stamp intro2man.stamp utils2man.stamp \
+-	cygwin-api.info cygwin-ug-net.info
++	api2man.stamp intro2man.stamp utils2man.stamp
+ 
+ clean-local:
+ 	rm -f Makefile.dep
+@@ -76,7 +73,7 @@ install-etc:
+ 	@$(MKDIR_P) $(DESTDIR)$(sysconfdir)/preremove
+ 	$(INSTALL_SCRIPT) $(srcdir)/etc.preremove.cygwin-doc.sh $(DESTDIR)$(sysconfdir)/preremove/cygwin-doc.sh
+ 
+-install-data-hook: install-extra-man install-html-local install-info-local install-etc
++install-data-hook: install-extra-man install-html-local install-etc
+ 
+ uninstall-extra-man:
+ 	for i in *.1 ; do \
+diff --git a/winsup/doc/cygwinenv.xml b/winsup/doc/cygwinenv.xml
+index fcb6e22..4ea63b4 100644
+--- a/winsup/doc/cygwinenv.xml
++++ b/winsup/doc/cygwinenv.xml
+@@ -90,7 +90,7 @@ time and when handles are inherited.  Defaults to set.</para>
+ <listitem>
+ <para><envar>(no)wincmdln</envar> - if set, the windows complete command
+ line (truncated to ~32K) will be passed on any processes that it creates
+-in addition to the normal UNIX argv list.  Defaults to not set.</para>
++in addition to the normal UNIX argv list.  Defaults to set.</para>
+ </listitem>
+ 
+ <listitem>
+diff --git a/winsup/testsuite/Makefile.am b/winsup/testsuite/Makefile.am
+index 65320a8..85e7d78 100644
+--- a/winsup/testsuite/Makefile.am
++++ b/winsup/testsuite/Makefile.am
+@@ -33,6 +33,7 @@ libltp_a_SOURCES = \
+ 
+ check_PROGRAMS = \
+ 	winsup.api/checksignal \
++	winsup.api/console-mode \
+ 	winsup.api/crlf \
+ 	winsup.api/devdsp \
+ 	winsup.api/devzero \
+@@ -319,7 +320,7 @@ check_PROGRAMS = \
+ # flags for linking against the just built implib
+ # TODO: use -nostdinc and to-be-installed headers as well?
+ LDFLAGS_FOR_TESTDLL = -nodefaultlibs
+-LDADD_FOR_TESTDLL = $(builddir)/../cygwin/libcygwin.a -lgcc -lkernel32 -luser32
++LDADD_FOR_TESTDLL = $(builddir)/../cygwin/libmsys-2.0.a -lgcc -lkernel32 -luser32
+ 
+ # flags for test executables
+ AM_CPPFLAGS = -I$(srcdir)/libltp/include
+@@ -344,7 +345,7 @@ XFAIL_TESTS = \
+ # cygrun.sh test-runner script, and variables used by it:
+ LOG_COMPILER = $(srcdir)/cygrun.sh
+ 
+-export runtime_root=$(abs_builddir)/testinst/bin
++export runtime_root=$(abs_builddir)/testinst/usr/bin
+ export cygrun=$(builddir)/mingw/cygrun
+ 
+ # Set up things in the Cygwin 'installation' at testsuite/testinst/ to provide
+@@ -366,9 +367,9 @@ export cygrun=$(builddir)/mingw/cygrun
+ 
+ check-local:
+ 	$(MKDIR_P) ${builddir}/testinst/tmp
+-	cd ${builddir}/testinst/bin && cp /usr/libexec/busybox/bin/busybox.exe sh.exe
+-	cd ${builddir}/testinst/bin && cp /usr/libexec/busybox/bin/busybox.exe sleep.exe
+-	cd ${builddir}/testinst/bin && cp /usr/libexec/busybox/bin/busybox.exe ls.exe
++	cd ${builddir}/testinst/usr/bin && cp /usr/bin/busybox.exe sh.exe
++	cd ${builddir}/testinst/usr/bin && cp /usr/bin/busybox.exe sleep.exe
++	cd ${builddir}/testinst/usr/bin && cp /usr/bin/busybox.exe ls.exe
+ 
+ # target to build all the programs needed by check, without running check
+ check_programs: $(check_PROGRAMS)
+diff --git a/winsup/testsuite/cygrun.sh b/winsup/testsuite/cygrun.sh
+index bf1d5cc..26200c4 100755
+--- a/winsup/testsuite/cygrun.sh
++++ b/winsup/testsuite/cygrun.sh
+@@ -10,8 +10,7 @@ export PATH="$runtime_root:${PATH}"
+ 
+ if [ "$1" = "./mingw/cygload" ]
+ then
+-    windows_runtime_root=$(cygpath -m $runtime_root)
+-    $cygrun "$exe -v -cygwin $windows_runtime_root/cygwin1.dll"
++    $cygrun "$exe -v -cygwin ./testinst/usr/bin/msys-2.0.dll"
+ else
+     cygdrop $cygrun $exe
+ fi
+diff --git a/winsup/testsuite/libltp/lib/search_path.c b/winsup/testsuite/libltp/lib/search_path.c
+index f693609..3e89fe3 100644
+--- a/winsup/testsuite/libltp/lib/search_path.c
++++ b/winsup/testsuite/libltp/lib/search_path.c
+@@ -139,7 +139,11 @@ printf("search_path: cmd = %s, access_mode = %d, fullpath = %d\n", cmd, access_m
+ 			PATH_MAX);
+ 		    return -1;
+ 		}
+-		sprintf(res_path, "%s/%s", curpath, cmd);
++		/* Avoid a leading "//": on Cygwin/MSYS2 a path starting with
++		   "//" denotes a UNC network path.  When cwd is the root "/"
++		   (as in the MSYS2 testsuite install-root) "%s/%s" would yield
++		   "//cmd"; collapse curpath to "" so we emit "/cmd" instead. */
++		sprintf(res_path, "%s/%s", strcmp(curpath, "/") ? curpath : "", cmd);
+ 	    }
+ 	    else
+ 	        strcpy(res_path, cmd);
+@@ -202,7 +206,8 @@ printf("search_path: tmppath = %s\n", tmppath);
+ 	    continue;
+ 	}
+ 
+-	sprintf(res_path, "%s/%s", tmppath, cmd);
++	/* Same UNC-path guard as above for the PATH-scan branch. */
++	sprintf(res_path, "%s/%s", strcmp(tmppath, "/") ? tmppath : "", cmd);
+ #if DEBUG
+ printf("search_path: res_path = '%s'\n", res_path);
+ #endif
+diff --git a/winsup/testsuite/winsup.api/console-mode.c b/winsup/testsuite/winsup.api/console-mode.c
+new file mode 100644
+index 0000000..08537de
+--- /dev/null
++++ b/winsup/testsuite/winsup.api/console-mode.c
+@@ -0,0 +1,66 @@
++/* Check console-mode restoration with redirected standard handles.
++
++   This file is part of Cygwin.
++
++   This software is a copyrighted work licensed under the terms of the
++   Cygwin license.  Please consult the file "CYGWIN_LICENSE" for details. */
++
++#include <assert.h>
++#include <fcntl.h>
++#include <process.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++#include <windows.h>
++
++int
++main (int argc, char **argv)
++{
++  char exe[MAX_PATH], command[MAX_PATH + 32];
++  DWORD mode, result;
++  HANDLE output;
++  int fd;
++
++  if (argc > 1 && strcmp (argv[1], "child") == 0)
++    return 0;
++
++  result = GetModuleFileNameA (NULL, exe, sizeof (exe));
++  assert (result > 0 && result < sizeof (exe));
++  if (argc == 1)
++    {
++      STARTUPINFOA startup = { .cb = sizeof (startup),
++			      .dwFlags = STARTF_USESHOWWINDOW,
++			      .wShowWindow = SW_HIDE };
++      PROCESS_INFORMATION process;
++      snprintf (command, sizeof (command), "\"%s\" worker", exe);
++      assert (CreateProcessA (exe, command, NULL, NULL, FALSE,
++			     CREATE_NEW_CONSOLE, NULL, NULL,
++			     &startup, &process));
++      assert (WaitForSingleObject (process.hProcess, INFINITE)
++	      == WAIT_OBJECT_0);
++      assert (GetExitCodeProcess (process.hProcess, &result));
++      assert (CloseHandle (process.hThread));
++      assert (CloseHandle (process.hProcess));
++      if (result)
++	fprintf (stderr, "Console-mode worker failed: %lu\n", result);
++      return result != 0;
++    }
++
++  output = GetStdHandle (STD_OUTPUT_HANDLE);
++  assert (GetConsoleMode (output, &mode));
++  assert (mode & ENABLE_PROCESSED_OUTPUT);
++  fd = open ("/dev/null", O_RDWR);
++  assert (fd >= 0);
++  assert (dup2 (fd, STDOUT_FILENO) == STDOUT_FILENO);
++  assert (dup2 (fd, STDERR_FILENO) == STDERR_FILENO);
++  assert (close (fd) == 0);
++  snprintf (command, sizeof (command), "\"%s\" child", exe);
++  const char *arguments[] = { "cygrun", "-notimeout", command, NULL };
++  assert (getenv ("cygrun"));
++  /* cygrun starts the child without Cygwin's spawn bookkeeping. */
++  for (int i = 0; i < 2; ++i)
++    assert (spawnv (_P_WAIT, getenv ("cygrun"), arguments) == 0);
++  assert (GetConsoleMode (output, &mode));
++  return !(mode & ENABLE_PROCESSED_OUTPUT);
++}
+diff --git a/winsup/testsuite/winsup.api/cygload.cc b/winsup/testsuite/winsup.api/cygload.cc
+index afd3ee9..1b2f79d 100644
+--- a/winsup/testsuite/winsup.api/cygload.cc
++++ b/winsup/testsuite/winsup.api/cygload.cc
+@@ -25,7 +25,7 @@
+ 		     save for errors.
+      -testinterrupts Pauses the program for 30 seconds so you can demonstrate
+ 		     that it handles ^C properly.
+-     -cygwin         Name of DLL to load.  Defaults to "cygwin1.dll". */
++     -cygwin         Name of DLL to load.  Defaults to "msys-2.0.dll". */
+ 
+ #include "cygload.h"
+ #include <iostream>
+@@ -154,13 +154,13 @@ cygwin::connector::connector (const char *dll)
+ 
+   *out << "Initializing cygwin..." << endl;
+ 
+-  // This calls dcrt0.cc:cygwin_dll_init(), which calls dll_crt0_1(),
++  // This calls dcrt0.cc:msys_dll_init(), which calls dll_crt0_1(),
+   // which will, among other things:
+   // * spawn the cygwin signal handling thread from sigproc_init()
+   // * initialize the thread-local storage for this thread and overwrite
+   //   the first 4K of the stack
+   void (*cyginit) ();
+-  get_symbol ("cygwin_dll_init", cyginit);
++  get_symbol ("msys_dll_init", cyginit);
+   (*cyginit) ();
+ 
+   *out << "Loading symbols..." << endl;
+@@ -224,7 +224,7 @@ cygwin::connector::~connector ()
+ 
+     // This should call init.cc:dll_entry() with DLL_PROCESS_DETACH.
+     if (!FreeLibrary (_library))
+-      throw windows_error ("FreeLibrary", "cygwin1.dll");
++      throw windows_error ("FreeLibrary", "msys-2.0.dll");
+   }
+   catch (std::exception &x)
+   {
+@@ -490,7 +490,7 @@ main (int argc, char *argv[])
+ 
+   std::ostringstream output;
+   bool verbose = false, testinterrupts = false;
+-  const char *dll = "cygwin1.dll";
++  const char *dll = "msys-2.0.dll";
+ 
+   out = &output;
+ 
+diff --git a/winsup/testsuite/winsup.api/cygload.h b/winsup/testsuite/winsup.api/cygload.h
+index 3015404..0f2aacd 100644
+--- a/winsup/testsuite/winsup.api/cygload.h
++++ b/winsup/testsuite/winsup.api/cygload.h
+@@ -76,7 +76,7 @@ namespace cygwin
+   // spawns a thread to let you receive signals from cygwin.
+   class connector {
+   public:
+-    connector (const char *dll = "cygwin1.dll");
++    connector (const char *dll = "msys-2.0.dll");
+     ~connector ();
+ 
+     // A wrapper around GetProcAddress() for fetching symbols from the
+diff --git a/winsup/utils/kill.cc b/winsup/utils/kill.cc
+index bcabcd4..31ad57a 100644
+--- a/winsup/utils/kill.cc
++++ b/winsup/utils/kill.cc
+@@ -17,6 +17,7 @@ details. */
+ #include <cygwin/version.h>
+ #include <getopt.h>
+ #include <limits.h>
++#include <cygwin/exit_process.h>
+ 
+ static char *prog_name;
+ 
+@@ -300,10 +301,20 @@ forcekill (pid_t pid, DWORD winpid, int sig, int wait)
+       return;
+     }
+   if (!wait || WaitForSingleObject (h, 200) != WAIT_OBJECT_0)
+-    if (sig && !TerminateProcess (h, sig << 8)
+-	&& WaitForSingleObject (h, 200) != WAIT_OBJECT_0)
+-      fprintf (stderr, "%s: couldn't kill pid %u, %u\n",
+-	       prog_name, (unsigned int) dwpid, (unsigned int) GetLastError ());
++    {
++      HANDLE cur = GetCurrentProcess (), h2;
++      /* duplicate handle with access rights required for exit_process_tree() */
++      if (DuplicateHandle (cur, h, cur, &h2, PROCESS_CREATE_THREAD |
++			      PROCESS_QUERY_INFORMATION |
++			      PROCESS_VM_OPERATION |
++			      PROCESS_VM_WRITE | PROCESS_VM_READ |
++			      PROCESS_TERMINATE, FALSE, 0))
++      {
++        CloseHandle(h);
++        h = h2;
++      }
++      exit_process_tree (h, 128 + sig);
++    }
+   CloseHandle (h);
+ }
+ 
+diff --git a/winsup/utils/ldd.cc b/winsup/utils/ldd.cc
+index 0d073c2..a31c4c6 100644
+--- a/winsup/utils/ldd.cc
++++ b/winsup/utils/ldd.cc
+@@ -249,7 +249,7 @@ tocyg (wchar_t *win_fn)
+   return fn;
+ }
+ 
+-#define CYGWIN_DLL_LEN (wcslen (L"\\cygwin1.dll"))
++#define CYGWIN_DLL_LEN (wcslen (L"\\msys-2.0.dll"))
+ static int
+ print_dlls (dlls *dll, const wchar_t *dllfn, const wchar_t *process_fn)
+ {
+diff --git a/winsup/utils/loadlib.h b/winsup/utils/loadlib.h
+index c83b764..42ffbfd 100644
+--- a/winsup/utils/loadlib.h
++++ b/winsup/utils/loadlib.h
+@@ -13,7 +13,7 @@
+ #include <wchar.h>
+ 
+ /* Load all system libs from the windows system directory by prepending the
+-   full path.  This doesn't work for loadling cygwin1.dll.  For this case,
++   full path.  This doesn't work for loadling msys-2.0.dll.  For this case,
+    instead of prepending the path, make sure that the CWD is removed from
+    the DLL search path, if possible (XP SP1++, Vista++). */
+ static HMODULE _load_sys_library (const wchar_t *dll) __attribute__ ((used));
+@@ -45,8 +45,8 @@ _load_sys_library (const wchar_t *dll)
+       	set_dll_directory (L"");
+     }
+ 
+-  if (wcscmp (dll, L"cygwin1.dll") == 0)
+-    return LoadLibraryExW (L"cygwin1.dll", NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
++  if (wcscmp (dll, L"msys-2.0.dll") == 0)
++    return LoadLibraryExW (L"msys-2.0.dll", NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+ 
+   wcscpy (dllpath, sysdir);
+   wcscpy (dllpath + sysdir_len, dll);
+diff --git a/winsup/utils/mingw/Makefile.am b/winsup/utils/mingw/Makefile.am
+index 7f7317a..07b9f92 100644
+--- a/winsup/utils/mingw/Makefile.am
++++ b/winsup/utils/mingw/Makefile.am
+@@ -26,6 +26,21 @@ bin_PROGRAMS = \
+ 	ldh \
+ 	strace
+ 
++libexec_PROGRAMS = getprocaddr32 getprocaddr64
++
++# Must *not* use -O2 here, as it screws up the stack backtrace
++getprocaddr32.o: %32.o: %.c
++	$(MINGW32_CC) -c -o $@ $<
++
++getprocaddr32.exe: %.exe: %.o
++	$(MINGW32_CC) -o $@ $^ -static -ldbghelp
++
++getprocaddr64.o: %64.o: %.c
++	$(MINGW64_CC) -c -o $@ $<
++
++getprocaddr64.exe: %.exe: %.o
++	$(MINGW64_CC) -o $@ $^ -static -ldbghelp
++
+ cygcheck_SOURCES = \
+ 	bloda.cc \
+ 	cygcheck.cc \
+diff --git a/winsup/utils/mingw/cygcheck.cc b/winsup/utils/mingw/cygcheck.cc
+index 9348169..f1e321d 100644
+--- a/winsup/utils/mingw/cygcheck.cc
++++ b/winsup/utils/mingw/cygcheck.cc
+@@ -95,8 +95,7 @@ static const char *known_env_vars[] = {
+   "c_include_path",
+   "compiler_path",
+   "cxx_include_path",
+-  "cygwin",
+-  "cygwin32",
++  "msys",
+   "dejagnu",
+   "expect",
+   "gcc_default_options",
+@@ -444,7 +443,7 @@ find_on_path (const char *in_file, const char *ext, bool showall = false,
+       return 0;
+     }
+ 
+-  char *hasext = strrchr (file, '.');
++  const char *hasext = strrchr (file, '.');
+   if (hasext && !strpbrk (hasext, "/\\"))
+     ext = "";
+ 
+@@ -554,7 +553,7 @@ struct ImpDirectory
+ 
+ static bool track_down (const char *file, const char *suffix, int lvl);
+ 
+-#define CYGPREFIX (sizeof ("%%% Cygwin ") - 1)
++#define CYGPREFIX (sizeof ("%%% Msys ") - 1)
+ static void
+ cygwin_info (HANDLE h)
+ {
+@@ -586,7 +585,7 @@ cygwin_info (HANDLE h)
+   while (buf < bufend)
+     if ((buf = (char *) memchr (buf, '%', bufend - buf)) == NULL)
+       break;
+-    else if (strncmp ("%%% Cygwin ", buf, CYGPREFIX) != 0)
++    else if (strncmp ("%%% Msys ", buf, CYGPREFIX) != 0)
+       buf++;
+     else
+       {
+@@ -780,7 +779,7 @@ dll_info (const char *path, HANDLE fh, int lvl, int recurse)
+ 	    }
+ 	}
+     }
+-  if (strstr (path, "\\cygwin1.dll"))
++  if (strstr (path, "\\msys-2.0.dll"))
+     cygwin_info (fh);
+ }
+ 
+@@ -979,7 +978,7 @@ cygcheck (const char *app)
+     }
+ 
+   char *s;
+-  char *sep = strpbrk (papp, ":/\\");
++  const char *sep = strpbrk (papp, ":/\\");
+   if (!sep)
+     {
+       static char dot[] = ".";
+@@ -1027,7 +1026,7 @@ scan_registry (RegInfo * prev, HKEY hKey, char *name, int cygwin, bool wow64)
+ 
+   char *cp;
+   for (cp = name; *cp; cp++)
+-    if (strncasecmp (cp, "Cygwin", 6) == 0)
++    if (strncasecmp (cp, "Msys", 4) == 0)
+       cygwin = 1;
+ 
+   DWORD num_subkeys, max_subkey_len, num_values;
+@@ -1309,7 +1308,7 @@ handle_reg_installation (handle_reg_t what)
+     printf ("Cygwin installations found in the registry:\n");
+   for (int i = 0; i < 2; ++i)
+     if (RegOpenKeyEx (i ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE,
+-		      "SOFTWARE\\Cygwin\\Installations", 0,
++		      "SOFTWARE\\Msys\\Installations", 0,
+ 		      what == DELETE_KEY ? KEY_READ | KEY_WRITE : KEY_READ,
+ 		      &key)
+ 	== ERROR_SUCCESS)
+@@ -1331,7 +1330,7 @@ handle_reg_installation (handle_reg_t what)
+ 	      if (what == PRINT_KEY)
+ 		printf ("  %s Key: %s Path: %s", i ? "User:  " : "System:",
+ 			name, path);
+-	      strcat (path, "\\bin\\cygwin1.dll");
++	      strcat (path, "\\bin\\msys-2.0.dll");
+ 	      if (what == PRINT_KEY)
+ 		printf ("%s\n", access (path, F_OK) ? " (ORPHANED)" : "");
+ 	      else if (access (path, F_OK))
+@@ -1783,7 +1782,7 @@ dump_sysinfo ()
+   if (registry)
+     {
+       if (givehelp)
+-	printf ("Scanning registry for keys with 'Cygwin' in them...\n");
++	printf ("Scanning registry for keys with 'Msys' in them...\n");
+       scan_registry (0, HKEY_CURRENT_USER,
+ 		     (char *) "HKEY_CURRENT_USER", 0, false);
+       scan_registry (0, HKEY_LOCAL_MACHINE,
+@@ -1978,10 +1977,10 @@ dump_sysinfo ()
+ 	  wcstombs (f, ffinfo.cFileName, sizeof f);
+ 	  if (strcasecmp (f + strlen (f) - 4, ".dll") == 0)
+ 	    {
+-	      if (strncasecmp (f, "cyg", 3) == 0)
++	      if (strncasecmp (f, "msys-", 5) == 0)
+ 		{
+ 		  sprintf (tmp, "%s%s", pth->dir, f);
+-		  if (strcasecmp (f, "cygwin1.dll") == 0)
++		  if (strcasecmp (f, "msys-2.0.dll") == 0)
+ 		    {
+ 		      if (!cygwin_dll_count)
+ 			strcpy (cygdll_path, pth->dir);
+@@ -2005,9 +2004,9 @@ dump_sysinfo ()
+       FindClose (ff);
+     }
+   if (cygwin_dll_count > 1)
+-    puts ("Warning: There are multiple cygwin1.dlls on your path");
++    puts ("Warning: There are multiple msys-2.0.dlls on your path");
+   if (!cygwin_dll_count)
+-    puts ("Warning: cygwin1.dll not found on your path");
++    puts ("Warning: msys-2.0.dll not found on your path");
+ 
+   dump_dodgy_apps (verbose);
+ 
+@@ -3021,7 +3020,7 @@ load_cygwin (int& argc, char **&argv)
+ {
+   HMODULE h;
+ 
+-  if (!(h = LoadLibrary ("cygwin1.dll")))
++  if (!(h = LoadLibrary ("msys-2.0.dll")))
+     return;
+   GetModuleFileNameW (h, cygwin_dll_path, 32768);
+   if ((cygwin_internal = (uintptr_t (*) (cygwin_getinfo_types, ...))
+diff --git a/winsup/utils/mingw/dump_setup.cc b/winsup/utils/mingw/dump_setup.cc
+index 050679a..78c97bc 100644
+--- a/winsup/utils/mingw/dump_setup.cc
++++ b/winsup/utils/mingw/dump_setup.cc
+@@ -40,7 +40,7 @@ typedef struct
+ static int
+ find_tar_ext (const char *path)
+ {
+-  char *p = strchr (path, '\0') - 9;
++  const char *p = strchr (path, '\0') - 9;
+   if (p <= path)
+     return 0;
+   if ((p = strstr (p, ".tar")) != NULL)
+diff --git a/winsup/utils/mingw/getprocaddr.c b/winsup/utils/mingw/getprocaddr.c
+new file mode 100644
+index 0000000..25814c7
+--- /dev/null
++++ b/winsup/utils/mingw/getprocaddr.c
+@@ -0,0 +1,310 @@
++/* getprocaddr.c
++
++This program is a helper for getting the pointers for the
++functions in kernel32 module, and optionally injects a remote
++thread that runs those functions given a pid and exit code.
++
++We use dbghelp.dll to get the pointer to kernel32!CtrlRoutine
++because it isn't exported. For that, we try to generate console
++event (Ctrl+Break) ourselves, to find the pointer, and it is
++printed if asked to, or a remote thread is injected to run the
++given function.
++
++This software is a copyrighted work licensed under the terms of the
++Cygwin license.  Please consult the file "CYGWIN_LICENSE" for
++details. */
++
++#include <stdio.h>
++#include <windows.h>
++
++/* Include dbghelp.h after windows.h */
++#include <dbghelp.h>
++
++static DWORD pid;
++static uintptr_t exit_code;
++static HANDLE CtrlEvent;
++
++static int
++inject_remote_thread_into_process (HANDLE process,
++                                   LPTHREAD_START_ROUTINE address,
++                                   uintptr_t exit_code,
++                                   DWORD *thread_return)
++{
++  int res = -1;
++
++  if (!address)
++    return res;
++  DWORD thread_id;
++  HANDLE thread = CreateRemoteThread (process, NULL, 1024 * 1024, address,
++                                      (PVOID)exit_code, 0, &thread_id);
++  if (thread)
++    {
++      /*
++       * Wait up to 10 seconds (arbitrary constant) for the thread to finish;
++       * Maybe we should wait forever? I have seen Cmd does so, but well...
++       */
++      if (WaitForSingleObject (thread, 10000) == WAIT_OBJECT_0)
++        res = 0;
++      /*
++      According to the docs at MSDN for GetExitCodeThread, it will
++      get the return value from the function, here CtrlRoutine. So, this
++      checks if the Ctrl Event is handled correctly by the process.
++
++      By some testing I could see CtrlRoutine returns 0 in case where
++      CtrlEvent set by SetConsoleCtrlHandler is handled correctly, in all
++      other cases it returns something non-zero(not sure what it that).
++      */
++      if (thread_return != NULL)
++        GetExitCodeThread (thread, thread_return);
++
++      CloseHandle (thread);
++    }
++
++  return res;
++}
++
++/* Here, we send a CtrlEvent to the current process for the
++ * sole purpose of capturing the address of the CtrlRoutine
++ * function, by looking the stack trace.
++ *
++ * This hack is needed because we cannot use GetProcAddress()
++ * as we do for ExitProcess(), because CtrlRoutine is not
++ * exported (although the .pdb files ensure that we can see
++ * it in a debugger).
++ */
++static WINAPI BOOL
++ctrl_handler (DWORD ctrl_type)
++{
++  unsigned short count;
++  void *address;
++  HANDLE process;
++  PSYMBOL_INFOW info;
++  DWORD64 displacement;
++  DWORD thread_return = 0;
++
++  count = CaptureStackBackTrace (1l /* skip this function */,
++                                 1l /* return only one trace item */, &address,
++                                 NULL);
++  if (count != 1)
++    {
++      fprintf (stderr, "Could not capture backtrace\n");
++      return FALSE;
++    }
++
++  process = GetCurrentProcess ();
++  if (!SymInitialize (process, NULL, TRUE))
++    {
++      fprintf (stderr, "Could not initialize symbols\n");
++      return FALSE;
++    }
++
++  info = (PSYMBOL_INFOW)malloc (sizeof (*info)
++                                + MAX_SYM_NAME * sizeof (wchar_t));
++  if (!info)
++    {
++      fprintf (stderr, "Could not allocate symbol info structure\n");
++      return FALSE;
++    }
++  info->SizeOfStruct = sizeof (*info);
++  info->MaxNameLen = MAX_SYM_NAME;
++
++  if (!SymFromAddrW (process, (DWORD64) (intptr_t)address, &displacement,
++                     info))
++    {
++      fprintf (stderr, "Could not get symbol info\n");
++      SymCleanup (process);
++      return FALSE;
++    }
++
++  if (pid == 0)
++    {
++      printf ("%p\n", (void *)(intptr_t)info->Address);
++    }
++  else
++    {
++      LPTHREAD_START_ROUTINE address =
++        (LPTHREAD_START_ROUTINE) (intptr_t)info->Address;
++      HANDLE h = OpenProcess (PROCESS_CREATE_THREAD |
++                              PROCESS_QUERY_INFORMATION |
++                              PROCESS_VM_OPERATION |
++                              PROCESS_VM_WRITE |
++                              PROCESS_VM_READ, FALSE, pid);
++      if (h == NULL)
++        {
++          fprintf (stderr, "OpenProcess failed: %ld\n", GetLastError ());
++          return 1;
++        }
++      /* Inject the remote thread only when asked to */
++      if (inject_remote_thread_into_process (h, address, exit_code,
++                                             &thread_return) < 0)
++        {
++          fprintf (stderr,
++                   "Error while injecting remote thread for pid(%lu)\n", pid);
++          exit (1); /*We should exit immediately or else there will a 10s hang
++                       waiting for the event to happen.*/
++        }
++      if (thread_return)
++        fprintf (stderr,
++                 "Injected remote thread for pid(%lu) returned %lu\n", pid,
++                 thread_return);
++    }
++  SymCleanup (process);
++  if (!SetEvent (CtrlEvent))
++    {
++      fprintf (stderr, "SetEvent failed (%ld)\n", GetLastError ());
++      return 1;
++    }
++  exit (thread_return != 0);
++}
++
++/* The easy route for finding the address of CtrlRoutine
++ * would be use GetProcAddress() but this isn't viable
++ * here because that symbol isn't exported.
++ */
++static int
++find_ctrl_routine_the_hard_way ()
++{
++  /*
++   * Avoid terminating all processes attached to the current console;
++   * This would happen if we used the same console as the caller, though,
++   * because we are sending a CtrlEvent on purpose (which _is_ sent to
++   * all processes connected to the same console, and the other processes
++   * are most likely unprepared for that CTRL_BREAK_EVENT and would be
++   * terminated as a consequence, _including the caller_).
++   *
++   * In case we get only one result from GetConsoleProcessList(), we don't
++   * need to create and allocate a new console, and it could avoid a console
++   * window popping up.
++   */
++  DWORD proc_lists;
++  if (GetConsoleProcessList (&proc_lists, 5) > 1)
++    {
++      if (!FreeConsole () && GetLastError () != ERROR_INVALID_PARAMETER)
++        {
++          fprintf (stderr, "Could not detach from current Console: %ld\n",
++                   GetLastError ());
++          return 1;
++        }
++      if (!AllocConsole ())
++        {
++          fprintf (stderr, "Could not allocate a new Console\n");
++          return 1;
++        }
++    }
++
++  CtrlEvent = CreateEvent (NULL,  // default security attributes
++                           TRUE,  // manual-reset event
++                           FALSE, // initial state is nonsignaled
++                           NULL   // object name
++  );
++
++  if (CtrlEvent == NULL)
++    {
++      fprintf (stderr, "CreateEvent failed (%ld)\n", GetLastError ());
++      return 1;
++    }
++
++
++  if (!SetConsoleCtrlHandler (ctrl_handler, TRUE))
++    {
++      fprintf (stderr, "Could not register Ctrl handler\n");
++      return 1;
++    }
++
++  if (!GenerateConsoleCtrlEvent (CTRL_BREAK_EVENT, 0))
++    {
++      fprintf (stderr, "Could not simulate Ctrl+Break\n");
++      return 1;
++    }
++
++  if (WaitForSingleObject (CtrlEvent, 10000 /* 10 seconds*/) != WAIT_OBJECT_0)
++    {
++      fprintf (stderr, "WaitForSingleObject failed (%ld)\n", GetLastError ());
++      return 1;
++    }
++  return 0;
++}
++
++static void *
++get_proc_addr (const char * module_name, const char * function_name)
++{
++      HMODULE module = GetModuleHandle (module_name);
++      if (!module)
++        return NULL;
++      return (void *)GetProcAddress (module, function_name);
++}
++
++int
++main (int argc, char **argv)
++{
++  char *end;
++  void *address;
++  BOOL is_ctrl_routine;
++  DWORD thread_return = 0;
++
++  if (argc == 4)
++    {
++      exit_code = atoi (argv[2]);
++      pid = strtoul (argv[3], NULL, 0);
++    }
++  else if (argc == 2)
++    {
++      pid = 0;
++    }
++  else
++    {
++      fprintf (stderr, "Need a function name, exit code and pid\n"
++               "Or needs a function name.\n");
++      return 1;
++    }
++
++  is_ctrl_routine = strcmp (argv[1], "CtrlRoutine") == 0;
++  address = get_proc_addr ("kernel32", argv[1]);
++  if (is_ctrl_routine && !address)
++    {
++      /* CtrlRoutine is undocumented, and has been seen in both
++       * kernel32 and kernelbase
++       */
++      address = get_proc_addr ("kernelbase", argv[1]);
++      if (!address)
++        return find_ctrl_routine_the_hard_way ();
++    }
++
++  if (!address)
++    {
++      fprintf (stderr, "Could not get proc address\n");
++      return 1;
++    }
++
++  if (pid == 0)
++    {
++      printf ("%p\n", address);
++      fflush (stdout);
++      return 0;
++    }
++  HANDLE h = OpenProcess (PROCESS_CREATE_THREAD |
++                          PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION |
++                          PROCESS_VM_WRITE | PROCESS_VM_READ, FALSE, pid);
++  if (h == NULL)
++    {
++      fprintf (stderr, "OpenProcess failed: %ld\n", GetLastError ());
++      return 1;
++    }
++  /* Inject the remote thread */
++  if (inject_remote_thread_into_process (h, (LPTHREAD_START_ROUTINE)address,
++                                         exit_code, &thread_return) < 0)
++    {
++      fprintf (stderr, "Could not inject thread into process %lu\n", pid);
++      return 1;
++    }
++
++  if (is_ctrl_routine && thread_return)
++    {
++      fprintf (stderr,
++               "Injected remote thread for pid %lu returned %lu\n", pid,
++               thread_return);
++      return 1;
++    }
++
++  return 0;
++}
+diff --git a/winsup/utils/mingw/strace.cc b/winsup/utils/mingw/strace.cc
+index c220643..e5da935 100644
+--- a/winsup/utils/mingw/strace.cc
++++ b/winsup/utils/mingw/strace.cc
+@@ -228,7 +228,7 @@ make_command_line (linebuf & one_line, char **argv)
+ {
+   for (; *argv; argv++)
+     {
+-      char *p = NULL;
++      const char *p = NULL;
+       const char *a = *argv;
+ 
+       int len = strlen (a);
+@@ -284,7 +284,7 @@ load_cygwin ()
+   if (h)
+     return 0;
+ 
+-  if (!(h = LoadLibrary ("cygwin1.dll")))
++  if (!(h = LoadLibrary ("msys-2.0.dll")))
+     {
+       errno = ENOENT;
+       return 0;
+@@ -352,20 +352,40 @@ create_child (char **argv)
+     flags |= CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP;
+ 
+   make_command_line (one_line, argv);
++  if (!quiet)
++    printf ("create_child: %s\n", one_line.buf);
+ 
+   SetConsoleCtrlHandler (NULL, 0);
+-
+-  const char *cygwin_env = getenv ("CYGWIN");
++/* Commit message for this code was:
++"* strace.cc (create_child): Set CYGWIN=noglob when starting new process so that
++
++  Cygwin will leave already-parsed the command line alonw."
++
++  I can see no reason for it and it badly breaks the ability to use
++  strace.exe to investigate calling a Cygwin program from a Windows
++  program, for example:
++  strace mingw32-make.exe
++  .. where mingw32-make.exe finds sh.exe and uses it as the shell.
++  The reason it badly breaks this use-case is because dcrt0.cc depends
++  on globbing to happen to parse commandlines from Windows programs;
++  irrespective of whether they contain any glob patterns or not.
++  
++  See quoted () comment:
++  "This must have been run from a Windows shell, so preserve
++     quotes for globify to play with later."
++
++  const char *cygwin_env = getenv ("MSYS");
+   const char *space;
+ 
+-  if (cygwin_env && strlen (cygwin_env) <= 256) /* sanity check */
++  if (cygwin_env && strlen (cygwin_env) <= 256) // sanity check
+     space = " ";
+   else
+     space = cygwin_env = "";
+-  char *newenv = (char *) malloc (sizeof ("CYGWIN=noglob")
++  char *newenv = (char *) malloc (sizeof ("MSYS=noglob")
+ 				  + strlen (space) + strlen (cygwin_env));
+-  sprintf (newenv, "CYGWIN=noglob%s%s", space, cygwin_env);
++  sprintf (newenv, "MSYS=noglob%s%s", space, cygwin_env);
+   _putenv (newenv);
++*/
+   ret = CreateProcess (0, one_line.buf,	/* command line */
+ 		       NULL,	/* Security */
+ 		       NULL,	/* thread */
+diff --git a/winsup/utils/path.cc b/winsup/utils/path.cc
+index fe55a64..323e4c7 100644
+--- a/winsup/utils/path.cc
++++ b/winsup/utils/path.cc
+@@ -585,14 +585,14 @@ read_mounts ()
+     }
+   max_mount_entry = 0;
+ 
+-  /* First fetch the cygwin1.dll path from the LoadLibrary call in load_cygwin.
+-     This utilizes the DLL search order to find a matching cygwin1.dll and to
++  /* First fetch the msys-2.0.dll path from the LoadLibrary call in load_cygwin.
++     This utilizes the DLL search order to find a matching msys-2.0.dll and to
+      compute the installation path from that DLL's path. */
+   if (cygwin_dll_path[0])
+     wcscpy (path, cygwin_dll_path);
+-  /* If we can't load cygwin1.dll, check where cygcheck is living itself and
+-     try to fetch installation path from here.  Does cygwin1.dll exist in the
+-     same path?  This should only kick in if the cygwin1.dll in the same path
++  /* If we can't load msys-2.0.dll, check where cygcheck is living itself and
++     try to fetch installation path from here.  Does msys-2.0.dll exist in the
++     same path?  This should only kick in if the msys-2.0.dll in the same path
+      has been made non-executable for the current user accidentally. */
+   else if (!GetModuleFileNameW (NULL, path, 32768))
+     return;
+@@ -601,7 +601,7 @@ read_mounts ()
+     {
+       if (!cygwin_dll_path[0])
+ 	{
+-	  wcscpy (path_end, L"\\cygwin1.dll");
++	  wcscpy (path_end, L"\\msys-2.0.dll");
+ 	  DWORD attr = GetFileAttributesW (path);
+ 	  if (attr == (DWORD) -1
+ 	      || (attr & (FILE_ATTRIBUTE_DIRECTORY
+diff --git a/winsup/utils/ssp.c b/winsup/utils/ssp.c
+index 96a90a1..95045e1 100644
+--- a/winsup/utils/ssp.c
++++ b/winsup/utils/ssp.c
+@@ -710,15 +710,15 @@ usage (FILE * stream)
+     "You must specify the range of memory addresses to keep track of\n"
+     "manually, but it's not hard to figure out what to specify.  Use the\n"
+     "\"objdump\" program to determine the bounds of the target's \".text\"\n"
+-    "section.  Let's say we're profiling cygwin1.dll.  Make sure you've\n"
++    "section.  Let's say we're profiling msys-2.0.dll.  Make sure you've\n"
+     "built it with debug symbols (else gprof won't run) and run objdump\n"
+     "like this:\n"
+     "\n"
+-    "	objdump -h cygwin1.dll\n"
++    "	objdump -h msys-2.0.dll\n"
+     "\n"
+     "It will print a report like this:\n"
+     "\n"
+-    "cygwin1.dll:     file format pei-i386\n"
++    "msys-2.0.dll:     file format pei-i386\n"
+     "\n"
+     "Sections:\n"
+     "Idx Name          Size      VMA       LMA       File off  Algn\n"
+@@ -749,7 +749,7 @@ usage (FILE * stream)
+     "\"gmon.out\".  You can turn this data file into a readable report with\n"
+     "gprof:\n"
+     "\n"
+-    "	gprof -b cygwin1.dll\n"
++    "	gprof -b msys-2.0.dll\n"
+     "\n"
+     "The \"-b\" means 'skip the help pages'.  You can omit this until you're\n"
+     "familiar with the report layout.  The gprof documentation explains\n"
