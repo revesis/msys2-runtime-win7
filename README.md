@@ -101,6 +101,13 @@ Windows 7 SP1 x64 the runtime passes fork/exec, pipes, signals, sockets,
 pthreads, `/proc`, `ps`, PTY (`/dev/pty9` via mintty) and real console
 (`/dev/cons0`) tests, and MSYS2 3.6-era binaries from the official repositories
 (`bash`, `coreutils`, `pacman`, `make`, `openssh`, `perl`, `vim`) run on it.
+The Windows 7 "black console window" that appears when a GUI process (mintty,
+Explorer, a shortcut) starts a console program is fixed too: the
+`msys2-runtime` package now ships `cygwin-console-helper.exe` (a native MinGW
+helper built from the same tree — `--with-cross-bootstrap` otherwise skips it),
+so the console is created hidden as upstream intends — see
+[`docs/VERIFICATION.md`](docs/VERIFICATION.md) §5 and
+[`docs/BUILD.md`](docs/BUILD.md) §8.
 Details: [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ## Licensing

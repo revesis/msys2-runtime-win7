@@ -73,3 +73,31 @@ running on this DLL: `bash` 5.3.20, `coreutils` 9.0, `pacman` 6.1.0 (`-Sy`,
   see BUILD.md about `--with-cross-bootstrap`).
 * ConPTY (`CYGWIN=enable_pcon`) — Windows 7 has no pseudo consoles at all.
 * Suspend/resume, `fork()` under a job object, GDB-based debugging.
+
+## 5. No stray console window (Windows 7 "black window" bug)
+
+Scenario: a console program started from a process chain without a console —
+exactly what mintty/Explorer/shortcuts do.  `scripts/gui-run.exe` (GUI
+subsystem, `DETACHED_PROCESS`, stdio on NUL) reproduces it without needing a
+terminal; `scripts/verify-console-window.ps1` counts the `ConsoleWindowClass`
+windows that become visible meanwhile.
+
+| `cygwin-console-helper.exe` | visible console windows |
+| --- | --- |
+| absent (the state our packages were in before) | **1** — a black window titled `C:\msys64\usr\bin\bash.exe` |
+| present (built from the same 3.6.12 tree, in the `msys2-runtime` package) | **0** |
+
+Also verified with the helper in place: the console really exists and works —
+`cmd //c ver`, `ipconfig //all` run from that console-less chain produce normal
+output, i.e. native console programs still get a (hidden) console.
+
+Reference points, same harness on the same machine:
+
+* Git for Windows' own `msys2-runtime` 3.4.10 + its helper: 0 visible windows
+  (so the mechanism itself is sound on this box);
+* our 3.6.12 without the helper: 1 visible window;
+* our 3.6.12 with the helper: 0 visible windows.
+
+The helper is not needed on Windows 10/11 for the mintty case (ConPTY), but it
+is still used for the `argc == 4` pseudo-console hand-over, so it is part of the
+package on every Windows version.

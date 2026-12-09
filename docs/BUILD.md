@@ -157,3 +157,48 @@ The result is byte-for-byte the official runtime apart from the compiler, and it
   itself keeps working, just start a new one.
 * `du -sh /` inside an MSYS/Cygwin shell walks `/proc` and can hang — not a
   runtime problem.
+
+## 8. `cygwin-console-helper.exe` — the invisible console (Windows 7/8 black window)
+
+Every program that needs a console but was started from a **GUI** process
+(mintty, Explorer, a shortcut, the taskbar) goes through
+`fhandler_console::create_invisible_console_workaround()`
+(`winsup/cygwin/fhandler/console.cc`).  It spawns a tiny native helper with
+`CREATE_NEW_CONSOLE` + `STARTUPINFO.wShowWindow = SW_HIDE`, waits for it to be
+alive, then `AttachConsole()`s to it — so a console exists but was *never*
+visible.  If the helper is missing, the code falls back to `AllocConsole()` and
+the console window is **visible**: that is the black window titled with the exe
+path that pops up on Windows 7/8 (on Windows 10/11 ConPTY is used instead, which
+is why the problem is not visible there).
+
+The helper lives in `winsup/utils/mingw/` — the subdirectory that
+`--with-cross-bootstrap` skips (it needs a MinGW cross compiler).  That is why a
+`msys2-runtime` package built with that switch has no helper and shows the black
+window.
+
+`scripts/build-msys2-runtime.sh` therefore builds it separately from the same
+source tree and installs it into `$STAGE/usr/bin/`:
+
+```sh
+x86_64-w64-mingw32-gcc -O2 -static -s -o helper.exe cygwin-console-helper.cc
+install -m 755 helper.exe "$STAGE/usr/bin/cygwin-console-helper.exe"
+```
+
+Requirements, all checked by the script:
+
+* it must be a **native Windows (MinGW) CUI program** — never link `msys-2.0.dll`
+  (otherwise it becomes a Cygwin process and the whole trick breaks);
+* same source tree / same version as the runtime: 3.6 added the `argc == 4`
+  "pseudo console hand-over" mode (`StdHandles=…`), used by the ConPTY path, so
+  a 3.4-era helper must not be used;
+* `scripts/mkpkg.sh` picks it up automatically (`$STAGE/usr/bin/*.exe`), so it
+  ends up in the `msys2-runtime` package.
+
+Any `x86_64-w64-mingw32-gcc` works — the Cygwin repo's
+`mingw64-x86_64-gcc-core`, MSYS2's `mingw-w64-ucrt-x86_64-gcc`, or a standalone
+MinGW-w64 in `C:\mingw64` (that is what was used here; `setup-x86_64.exe`
+refuses to run on Windows 7, so the Cygwin packages could not be installed).
+
+Verification: `scripts/verify-console-window.ps1` (uses `scripts/gui-run.c`, a
+GUI-subsystem launcher so the child really has no console).  With the helper:
+`new console windows: 0`; without it: `1 … visible=True`.
