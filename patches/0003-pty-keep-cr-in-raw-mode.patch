@@ -1,0 +1,55 @@
+From 6632e0203ff68c68518e06b4662fd890981a5e67 Mon Sep 17 00:00:00 2001
+From: mch <56965728+revesis@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 20:15:08 +0900
+Subject: [PATCH] Cygwin: pty: keep CR when the master feeds a nat pipe in raw
+ mode
+
+A non-cygwin process in the foreground without a pseudo console receives the
+master's input through the nat pipe. That path rewrote every CR to LF,
+because the data was expected to arrive in the console through
+cygwin-console-helper.exe, where LF is the line terminator.
+
+An application that reads the nat pipe directly does not go through any
+console. That is the case for vtty's bridge.exe, which feeds a native TUI
+(pi, neovim, helix, ...) on Windows 7, where ConPTY does not exist: the
+bridge hands the child the pty handle and spoof.dll turns a few console APIs
+into reads of it. With the pty in raw mode nothing translates line ends any
+more, so Enter arrived as LF, and a terminfo-based TUI reads LF as Ctrl+J:
+pressing Enter inserted a newline instead of submitting the prompt.
+
+Honour ICRNL here, which is what the pty's own line discipline does on the
+cygwin-reader path: cooked ptys keep the CR->LF rewrite (console apps do not
+change), raw ones now pass the bytes through verbatim.
+
+Reproduced and verified on Windows 7 SP1 x64 with pi 1.9.1 in mintty: the
+bridge used to deliver 0a for Enter, with this change it delivers 0d.
+---
+ winsup/cygwin/fhandler/pty.cc | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/winsup/cygwin/fhandler/pty.cc b/winsup/cygwin/fhandler/pty.cc
+index 214b897..650292b 100644
+--- a/winsup/cygwin/fhandler/pty.cc
++++ b/winsup/cygwin/fhandler/pty.cc
+@@ -527,11 +527,17 @@ fhandler_pty_master::accept_input ()
+ 	  bytes_left = nlen;
+ 	}
+ 
++      /* A non-cygwin app normally sees this input through an invisible console,
++	 which wants LF where the pty carries CR. With the pty in raw mode nobody
++	 translates line ends any more, so an app that reads this pipe directly (a
++	 bridge feeding a native TUI, for instance) has to get the bytes verbatim:
++	 otherwise Enter arrives as LF and the TUI reads it as Ctrl+J. Honour ICRNL,
++	 which is exactly what the pty's own line discipline would do. */
+       char *p0 = p;
+       if (get_ttyp ()->pcon_activated)
+ 	while ((p0 = (char *) memchr (p0, '\n', bytes_left - (p0 - p))))
+ 	  *p0 = '\r';
+-      else
++      else if (get_ttyp ()->ti.c_iflag & ICRNL)
+ 	while ((p0 = (char *) memchr (p0, '\r', bytes_left - (p0 - p))))
+ 	  *p0 = '\n';
+     }
+-- 
+2.98.0.rc0.windows.1.9.ge5042aab3e
+

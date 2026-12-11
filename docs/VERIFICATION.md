@@ -101,3 +101,32 @@ Reference points, same harness on the same machine:
 The helper is not needed on Windows 10/11 for the mintty case (ConPTY), but it
 is still used for the `argc == 4` pseudo-console hand-over, so it is part of the
 package on every Windows version.
+
+## 6. Enter in a raw-mode TUI over the nat pipe (patch 0003)
+
+Scenario: a native TUI — `pi`, `nvim`, `helix` — running inside mintty on
+Windows 7, where ConPTY does not exist.  `vtty`'s `bridge.exe` injects
+`spoof.dll` into `node.exe`, which fakes the handful of console APIs a TUI
+probes and then reads the inherited pty handle directly (no console, and no
+`cygwin-console-helper.exe` on that path).
+
+Before patch 0003 the master's nat-pipe path rewrote every CR to LF — that
+conversion assumes the data is on its way into a console.  The bridge therefore
+saw `0a` for Enter, and a terminfo TUI reads `0a` as `Ctrl+J`: pressing Enter
+inserted a newline and never submitted the prompt.  A cygwin program reading
+the same pty (`od`, `dd`, the shell itself) always saw `0d`, which is why only
+the TUI was affected — and why nothing looked wrong from inside the terminal.
+
+Patch 0003 honours `ICRNL`, exactly like the pty's own line discipline on the
+cygwin-reader path: cooked ptys keep the CR->LF rewrite (console programs do
+not change), raw ptys pass the bytes through.
+
+| reader of the pty       | runtime            | Enter byte |
+| ----------------------- | ------------------ | ---------- |
+| cygwin (`od`/`dd`/bash) | any                | `0d`       |
+| native, via the bridge  | before the patch   | `0a`       |
+| native, via the bridge  | with patch 0003    | **`0d`**   |
+
+Reproduced and verified on Windows 7 SP1 x64: mintty → `bridge.exe node
+raw.js` in raw mode, Enter pressed → `0d`; `pi 1.9.1` in the same window then
+submits `/quit` as expected.

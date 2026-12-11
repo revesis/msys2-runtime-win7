@@ -23,6 +23,11 @@ and adds the Windows 7/8 support back on top, as a **separate patch**, so the
     — the Win7/Win8 port (19 files): reverts the capability handling that was
     dropped in Cygwin 3.5, removes the Win8+ APIs 3.6 added, plus the gcc-13
     `-Werror` build fixes.
+  * [`patches/0003-pty-keep-cr-in-raw-mode.patch`](patches/0003-pty-keep-cr-in-raw-mode.patch)
+    — one line in `fhandler/pty.cc`: the master rewrote CR to LF on the
+    nat-pipe path, which broke Enter in every raw-mode TUI reached through a
+    bridge that reads that pipe directly (see
+    [`docs/VERIFICATION.md` §6](docs/VERIFICATION.md)).
 * Build instructions + pitfalls: [`docs/BUILD.md`](docs/BUILD.md)
 * Verification (import-table audit + runtime tests): [`docs/VERIFICATION.md`](docs/VERIFICATION.md)
 * Installing it into an existing MSYS2 / Git for Windows, or bootstrapping a
